@@ -1,0 +1,23 @@
+name: Garder actif
+
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Visite
+        run: |
+          URL=$(grep '^VITE_SUPABASE_URL=' .env.production | cut -d= -f2-)
+          CLE=$(grep '^VITE_SUPABASE_ANON_KEY=' .env.production | cut -d= -f2-)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $CLE" "$URL/rest/v1/contenus_publies?select=id&limit=1")
+          echo "Réponse : $code"
+          test "$code" = "200"
