@@ -12,11 +12,34 @@ type Contenu = { src: string | null; type: TypeMedia | null; titre: string; desc
 export const TITRE_VIDE = 'Votre titre apparaîtra ici'
 
 /** L'image ou la vidéo choisie, ou un emplacement en pointillés tant qu'aucun fichier n'est choisi. */
-export function Visuel({ src, type, ajuste, icone = 34 }: { src: string | null; type: TypeMedia | null; ajuste: 'object-cover' | 'object-contain'; icone?: number }) {
+export function Visuel({
+  src,
+  type,
+  ajuste,
+  icone = 34,
+}: {
+  src: string | null
+  type: TypeMedia | null
+  /** « entier » : tout le média visible, les bords vides remplis par une copie floue (comme sur la page Medias). */
+  ajuste: 'object-cover' | 'object-contain' | 'entier'
+  icone?: number
+}) {
   if (!src) {
     return (
       <span className="flex h-full w-full items-center justify-center border border-dashed border-white/25 bg-white/[0.04] text-white/55">
         <IconeTeleverser taille={icone} />
+      </span>
+    )
+  }
+  if (ajuste === 'entier') {
+    return (
+      <span className="relative block h-full w-full overflow-hidden">
+        <span aria-hidden className="absolute inset-0 scale-110 opacity-60 blur-xl">
+          <Visuel src={src} type={type} ajuste="object-cover" />
+        </span>
+        <span className="absolute inset-0">
+          <Visuel src={src} type={type} ajuste="object-contain" />
+        </span>
       </span>
     )
   }

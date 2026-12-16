@@ -21,9 +21,9 @@ type Props = {
   erreurEnvoi?: string
 }
 
-/** Les 5 écrans de l'assistant : une seule question par écran. */
-type Ecran = 0 | 1 | 2 | 3 | 4
-const NB_ECRANS = 5
+/** Les 6 écrans de l'assistant : une seule question par écran. */
+type Ecran = 0 | 1 | 2 | 3 | 4 | 5
+const NB_ECRANS = 6
 
 const CHOIX: { id: Formule; nom: string; Icone: typeof IconeMedias }[] = [
   { id: 'publication', nom: 'Une photo ou une vidéo', Icone: IconeMedias },
@@ -45,7 +45,8 @@ function Question({ children }: { children: ReactNode }) {
 
 /**
  * Contact : assistant de publication.
- * 1. Que publier ? · 2. Le fichier · 3. Le titre · 4. Nom et numéro · 5. La carte, puis « Envoyer ».
+ * 1. Que publier ? · 2. Le fichier · 3. Le titre · 4. La description (pub : le lien), facultative
+ * 5. Nom et numéro · 6. La carte, puis « Envoyer ».
  */
 export default function ContactForm({ brouillon, onChange, onValider, envoi = false, erreurEnvoi = '' }: Props) {
   const { utilisateur } = useSession()
@@ -53,7 +54,6 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   const [ecran, setEcran] = useState<Ecran>(0)
   const [erreur, setErreur] = useState('')
   const [survol, setSurvol] = useState(false)
-  const [texteOuvert, setTexteOuvert] = useState(Boolean(brouillon.description))
   const [carteOuverte, setCarteOuverte] = useState(false)
   const [conditionsOuvertes, setConditionsOuvertes] = useState(false)
   const [connexionOuverte, setConnexionOuverte] = useState(false)
@@ -99,11 +99,9 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   /** Ce qui manque sur l'écran affiché (message court), ou null si tout va bien. */
   const manque = (): string | null => {
     if (ecran === 1 && !brouillon.fichier) return pub ? 'Ajoutez votre visuel' : 'Ajoutez une photo ou une vidéo'
-    if (ecran === 2) {
-      if (brouillon.titre.trim().length < 3) return 'Écrivez un titre'
-      if (pub && brouillon.lien.trim() && !lienPropre(brouillon.lien)) return 'Ce lien ne fonctionne pas'
-    }
-    if (ecran === 3) {
+    if (ecran === 2 && brouillon.titre.trim().length < 3) return 'Écrivez un titre'
+    if (ecran === 3 && pub && brouillon.lien.trim() && !lienPropre(brouillon.lien)) return 'Ce lien ne fonctionne pas'
+    if (ecran === 4) {
       if (brouillon.nom.trim().length < 2) return 'Écrivez votre nom'
       const tel = brouillon.telephone.trim()
       if (!tel.startsWith('+') || tel.replace(/\D/g, '').length < 9) return 'Écrivez votre numéro, avec l’indicatif du pays'
@@ -137,7 +135,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   const carte = (
     <div className="surface mx-auto w-full max-w-[300px] overflow-hidden rounded-xl">
       <span className="block aspect-[16/10] w-full overflow-hidden bg-black">
-        <Visuel src={brouillon.apercu} type={brouillon.typeMedia} ajuste="object-cover" />
+        <Visuel src={brouillon.apercu} type={brouillon.typeMedia} ajuste="entier" />
       </span>
       <span className="flex h-9 w-full items-center border-t border-trait px-3">
         <span className="truncate text-[13px] font-medium text-white">{brouillon.titre}</span>
@@ -245,34 +243,6 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
           value={brouillon.titre}
           onChange={(e) => modifier({ titre: e.target.value })}
         />
-
-        {pub ? (
-          <input
-            className={`${champ} mt-3`}
-            type="url"
-            inputMode="url"
-            aria-label="Lien de votre site (facultatif)"
-            placeholder="Lien de votre site (facultatif)"
-            maxLength={200}
-            value={brouillon.lien}
-            onChange={(e) => modifier({ lien: e.target.value })}
-          />
-        ) : texteOuvert ? (
-          <textarea
-            className="champ mt-3 h-28 resize-none rounded-xl px-4 py-3 text-[16px] leading-relaxed"
-            aria-label="Texte"
-            placeholder="Votre texte"
-            autoFocus
-            maxLength={LIMITES.description}
-            value={brouillon.description}
-            onChange={(e) => modifier({ description: e.target.value })}
-          />
-        ) : (
-          <button type="button" onClick={() => setTexteOuvert(true)} className="mt-3 self-center text-[15px] font-medium text-gris transition-colors hover:text-white">
-            + Ajouter un texte
-          </button>
-        )}
-
         <div className="pointer-events-none mt-6" aria-hidden>
           {pub ? affichePub : carte}
         </div>
@@ -281,6 +251,38 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   }
 
   if (ecran === 3) {
+    corps = pub ? (
+      <>
+        <Question>Avez-vous un site ?</Question>
+        <input
+          className={champ}
+          type="url"
+          inputMode="url"
+          aria-label="Lien de votre site"
+          placeholder="monsite.com"
+          autoFocus
+          maxLength={200}
+          value={brouillon.lien}
+          onChange={(e) => modifier({ lien: e.target.value })}
+        />
+      </>
+    ) : (
+      <>
+        <Question>Ajoutez une description</Question>
+        <textarea
+          className="champ h-44 resize-none rounded-xl px-4 py-3 text-[17px] leading-relaxed"
+          aria-label="Description"
+          placeholder="Lieu, date, prix…"
+          autoFocus
+          maxLength={LIMITES.description}
+          value={brouillon.description}
+          onChange={(e) => modifier({ description: e.target.value })}
+        />
+      </>
+    )
+  }
+
+  if (ecran === 4) {
     corps = (
       <>
         <Question>Comment vous joindre ?</Question>
@@ -314,7 +316,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
     )
   }
 
-  if (ecran === 4) {
+  if (ecran === 5) {
     corps = (
       <>
         <Question>{pub ? 'Voilà votre publicité' : 'Voilà votre carte'}</Question>
@@ -341,6 +343,8 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   }
 
   const dernier = ecran === NB_ECRANS - 1
+  // Écran facultatif laissé vide : le bouton dit « Passer ».
+  const facultatifVide = ecran === 3 && !(pub ? brouillon.lien : brouillon.description).trim()
 
   return (
     <form onSubmit={suivant} noValidate className="mx-auto flex w-full max-w-[440px] flex-1 flex-col py-2">
@@ -368,7 +372,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
             disabled={envoi}
             className="h-14 w-full rounded-2xl bg-rouge text-[18px] font-semibold text-white shadow-[0_0_30px_-8px_rgba(227,38,47,0.8)] transition-[filter,opacity] duration-200 hover:brightness-110 disabled:opacity-60"
           >
-            {envoi ? 'Envoi…' : dernier ? (PAIEMENT_ACTIF ? 'Continuer' : 'Envoyer') : 'Suivant'}
+            {envoi ? 'Envoi…' : dernier ? (PAIEMENT_ACTIF ? 'Continuer' : 'Envoyer') : facultatifVide ? 'Passer' : 'Suivant'}
           </button>
         )}
         {ecran > 0 && (

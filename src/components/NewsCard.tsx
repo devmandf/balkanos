@@ -37,22 +37,36 @@ export default function NewsCard({ media, index, delaiBase = 0, onOuvrir, limite
       className={`surface spotlight group/carte relative flex min-h-0 min-w-0 flex-col overflow-hidden text-left ${limiterA9 ? 'lg:max-xl:nth-[n+10]:hidden' : ''}`}
     >
       {/* Vignette */}
+      {/* Le média est affiché EN ENTIER (jamais rogné) ; les bords vides sont remplis par une copie floue. */}
       <span className="relative block aspect-video w-full overflow-hidden bg-black fit:aspect-auto fit:min-h-0 fit:flex-1">
-        {estVideo && !media.poster ? (
-          <video
-            src={`${asset(media.src)}#t=0.1`}
-            muted
-            playsInline
-            preload="metadata"
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover/carte:scale-[1.06]"
-          />
-        ) : (
-          <img
-            src={asset(estVideo ? media.poster! : media.src)}
-            alt=""
-            decoding="async"
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover/carte:scale-[1.06]"
-          />
+        {[true, false].map((fond) =>
+          estVideo && !media.poster ? (
+            <video
+              key={String(fond)}
+              src={`${asset(media.src)}#t=0.1`}
+              muted
+              playsInline
+              preload="metadata"
+              aria-hidden={fond || undefined}
+              className={
+                fond
+                  ? 'absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl'
+                  : 'absolute inset-0 h-full w-full object-contain transition-transform duration-500 ease-out group-hover/carte:scale-[1.06]'
+              }
+            />
+          ) : (
+            <img
+              key={String(fond)}
+              src={asset(estVideo ? media.poster! : media.src)}
+              alt=""
+              decoding="async"
+              className={
+                fond
+                  ? 'absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl'
+                  : 'absolute inset-0 h-full w-full object-contain transition-transform duration-500 ease-out group-hover/carte:scale-[1.06]'
+              }
+            />
+          ),
         )}
 
         {estVideo && (
