@@ -9,6 +9,7 @@ import { AuthModal } from '../compte/AuthPanel'
 import { IconeMedias, IconePlus, IconePub } from '../Icones'
 import { ApercuAgrandi, Visuel } from './Apercus'
 import Conditions from './Conditions'
+import Recadreur, { CADRAGE_DEPART, recadrer, type Cadrage } from './Recadreur'
 import type { Brouillon } from './Contact'
 
 type Props = {
@@ -37,6 +38,10 @@ const glisse = {
   transition: { duration: 0.24, ease: [0.2, 0.7, 0.2, 1] as const },
 }
 
+/** Proportions du cadre guide : carte de la page Medias (16:9) et publicité (verticale 9:16). */
+const FORMAT_CARTE = 16 / 9
+const FORMAT_PUB = 9 / 16
+
 const champ = 'champ h-14 min-h-0 rounded-xl px-4 text-[17px]'
 
 function Question({ children }: { children: ReactNode }) {
@@ -54,7 +59,6 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   const [ecran, setEcran] = useState<Ecran>(0)
   const [erreur, setErreur] = useState('')
   const [survol, setSurvol] = useState(false)
-  const [carteOuverte, setCarteOuverte] = useState(false)
   const [conditionsOuvertes, setConditionsOuvertes] = useState(false)
   const [connexionOuverte, setConnexionOuverte] = useState(false)
   // Contenu vérifié, gardé le temps que la personne se connecte.
@@ -68,12 +72,19 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
 
   useEffect(() => {
     setErreur('')
-    setCarteOuverte(false)
   }, [ecran])
 
   const aller = (e: number) => setEcran(Math.max(0, Math.min(NB_ECRANS - 1, e)) as Ecran)
 
   /* ------------------------------------------------------------- fichier */
+
+  // Photo d'origine (jamais envoyée telle quelle) : on la recadre dans le cadre guide.
+  const [source, setSource] = useState<{ fichier: File; url: string } | null>(null)
+  const [cadrage, setCadrage] = useState<Cadrage>(CADRAGE_DEPART)
+  const [recadrage, setRecadrage] = useState(false)
+  const urlSource = useRef<string | null>(null)
+  urlSource.current = source?.url ?? null
+  useEffect(() => () => void (urlSource.current && URL.revokeObjectURL(urlSource.current)), [])
 
   const choisirFichier = async (fichier: File | undefined) => {
     if (!fichier) return
@@ -84,8 +95,29 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
       setErreur(refus ?? 'Ce fichier ne convient pas.')
       return
     }
-    if (brouillon.apercu) URL.revokeObjectURL(brouillon.apercu)
+    if (brouillon.apercu && brouillon.apercu !== source?.url) URL.revokeObjectURL(brouillon.apercu)
+    if (source) URL.revokeObjectURL(source.url)
+    if (selecteur.current) selecteur.current.value = ''
+    setSource(type === 'image' ? { fichier, url } : null)
+    setCadrage(CADRAGE_DEPART)
     modifier({ fichier, apercu: url, typeMedia: type })
+  }
+
+  /** Remplace la photo par sa version recadrée (ce qui est dans le cadre). */
+  const appliquerCadrage = async () => {
+    if (!source || brouillon.typeMedia !== 'image') return true
+    setRecadrage(true)
+    try {
+      const fichier = await recadrer(source.url, pub ? FORMAT_PUB : FORMAT_CARTE, cadrage, source.fichier.name)
+      if (brouillon.apercu && brouillon.apercu !== source.url) URL.revokeObjectURL(brouillon.apercu)
+      onChange({ ...brouillon, fichier, apercu: URL.createObjectURL(fichier) })
+      return true
+    } catch {
+      setErreur('Cette photo ne peut pas être recadrée. Essayez-en une autre.')
+      return false
+    } finally {
+      setRecadrage(false)
+    }
   }
 
   const depot = (e: DragEvent<HTMLButtonElement>) => {
@@ -109,10 +141,12 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
     return null
   }
 
-  const suivant = (e?: FormEvent) => {
+  const suivant = async (e?: FormEvent) => {
     e?.preventDefault()
+    if (recadrage) return
     const probleme = manque()
     if (probleme) return setErreur(probleme)
+    if (ecran === 1 && !(await appliquerCadrage())) return
     if (ecran < NB_ECRANS - 1) return aller(ecran + 1)
     envoyer()
   }
@@ -134,7 +168,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   /** La carte telle qu'elle apparaît sur la page Medias (vide tant qu'il n'y a pas de titre). */
   const carte = (
     <div className="surface mx-auto w-full max-w-[300px] overflow-hidden rounded-xl">
-      <span className="block aspect-[16/10] w-full overflow-hidden bg-black">
+      <span className="block aspect-video w-full overflow-hidden bg-black">
         <Visuel src={brouillon.apercu} type={brouillon.typeMedia} ajuste="entier" />
       </span>
       <span className="flex h-9 w-full items-center border-t border-trait px-3">
@@ -200,6 +234,14 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
           tabIndex={-1}
           aria-hidden
         />
+        {source && brouillon.typeMedia === 'image' ? (
+          <>
+            <Recadreur src={source.url} format={pub ? FORMAT_PUB : FORMAT_CARTE} cadrage={cadrage} onChange={setCadrage} />
+            <button type="button" onClick={() => selecteur.current?.click()} className="mt-2 h-11 self-center px-4 text-[15px] font-medium text-gris transition-colors hover:text-white">
+              Changer de photo
+            </button>
+          </>
+        ) : (
         <button
           type="button"
           onClick={() => selecteur.current?.click()}
@@ -226,6 +268,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
             </>
           )}
         </button>
+        )}
       </>
     )
   }
@@ -272,7 +315,6 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
         <textarea
           className="champ h-44 resize-none rounded-xl px-4 py-3 text-[17px] leading-relaxed"
           aria-label="Description"
-          placeholder="Lieu, date, prix…"
           autoFocus
           maxLength={LIMITES.description}
           value={brouillon.description}
@@ -320,18 +362,8 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
     corps = (
       <>
         <Question>{pub ? 'Voilà votre publicité' : 'Voilà votre carte'}</Question>
-        {pub ? (
-          affichePub
-        ) : (
-          <button
-            type="button"
-            onClick={() => setCarteOuverte((o) => !o)}
-            aria-label={carteOuverte ? 'Revenir à la carte' : 'Voir la carte en grand'}
-            className="block w-full text-left transition-transform duration-200 active:scale-[0.98]"
-          >
-            {carteOuverte ? <ApercuAgrandi {...contenu} /> : carte}
-          </button>
-        )}
+        {/* La carte telle qu'on la voit une fois ouverte : photo, titre et description. */}
+        {pub ? affichePub : <ApercuAgrandi {...contenu} />}
         <p className="mt-5 text-center text-[14px] text-gris">
           En envoyant, vous acceptez les{' '}
           <button type="button" onClick={() => setConditionsOuvertes(true)} className="font-medium text-white underline decoration-white/40 underline-offset-4">
