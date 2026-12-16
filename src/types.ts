@@ -75,6 +75,8 @@ export type Demande = {
   datePublication: string | null
   /** Épinglé en haut de la page Medias (admin uniquement). */
   epingle: boolean
+  /** Dernière modification faite par la personne elle-même (null si jamais modifiée). */
+  modifieeLe: string | null
 }
 
 export type NouvelleDemande = {

@@ -73,8 +73,26 @@ const boutonSecondaire =
 
 /** Tableau de bord du membre : où en est chaque demande. */
 export function MesDemandes() {
-  const { aller } = useNavigation()
-  const { demandes, erreur, recharger } = useDemandes(chargerLesMiennes)
+  const { aller, rafraichir } = useNavigation()
+  const { demandes, erreur, setErreur, recharger } = useDemandes(chargerLesMiennes)
+  const [edition, setEdition] = useState<Edition | null>(null)
+  const [aSupprimer, setASupprimer] = useState<string | null>(null)
+  const [occupe, setOccupe] = useState<string | null>(null)
+
+  const supprimer = async (id: string) => {
+    setErreur('')
+    setOccupe(id)
+    try {
+      await backend.supprimerMaDemande(id)
+      recharger()
+      rafraichir() // si elle était en ligne, elle disparaît du site
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'La suppression a échoué.')
+    } finally {
+      setOccupe(null)
+      setASupprimer(null)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -104,22 +122,78 @@ export function MesDemandes() {
 
       <ul className="flex flex-col gap-2.5">
         {demandes?.map((d) => (
-          <li key={d.id} className="flex gap-3 rounded-xl border border-trait bg-white/[0.025] p-3">
-            <Vignette d={d} />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <p className="min-w-0 text-sm font-semibold leading-snug text-white [overflow-wrap:anywhere]">{d.titre}</p>
-                <BadgeStatut statut={d.statut} />
+          <li key={d.id} className={`rounded-xl border border-trait bg-white/[0.025] p-3 transition-opacity ${occupe === d.id ? 'opacity-60' : ''}`}>
+            <div className="flex gap-3">
+              <Vignette d={d} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="min-w-0 text-sm font-semibold leading-snug text-white [overflow-wrap:anywhere]">{d.titre}</p>
+                  <BadgeStatut statut={d.statut} />
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-texte/80">
+                  {d.statut === 'en_attente' && (PAIEMENT_ACTIF ? 'Paiement et contenu en cours de vérification.' : 'Contenu en cours de vérification par l’équipe Balkanos.')}
+                  {d.statut === 'publie' && echeance(d)}
+                  {d.statut === 'refuse' && (d.motifRefus ? `Motif : ${d.motifRefus}` : d.montant > 0 ? 'Votre demande n’a pas été retenue. Vous serez contacté pour le remboursement.' : 'Votre demande n’a pas été retenue.')}
+                </p>
+                <p className="mt-1 font-jura text-xs text-gris">
+                  {NOM_FORMULE[d.formule]} · {d.montant > 0 ? prix(d.montant) : NOM_OFFRE_GRATUITE} · envoyée le {dateCourte(d.date)}
+                  {d.modifieeLe && ` · modifiée le ${dateCourte(d.modifieeLe)}`}
+                </p>
               </div>
-              <p className="mt-0.5 font-jura text-xs text-gris">
-                {NOM_FORMULE[d.formule]} · {d.montant > 0 ? prix(d.montant) : NOM_OFFRE_GRATUITE} · envoyée le {dateCourte(d.date)}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-texte/80">
-                {d.statut === 'en_attente' && (PAIEMENT_ACTIF ? 'Paiement et contenu en cours de vérification.' : 'Contenu en cours de vérification par l’équipe Balkanos.')}
-                {d.statut === 'publie' && echeance(d)}
-                {d.statut === 'refuse' && (d.motifRefus ? `Motif : ${d.motifRefus}` : d.montant > 0 ? 'Votre demande n’a pas été retenue. Vous serez contacté pour le remboursement.' : 'Votre demande n’a pas été retenue.')}
-              </p>
             </div>
+
+            {edition?.id === d.id ? (
+              <FormulaireModification
+                d={d}
+                membre
+                edition={edition}
+                onChange={setEdition}
+                onFermer={() => setEdition(null)}
+                onEnregistre={() => {
+                  setEdition(null)
+                  recharger()
+                  rafraichir()
+                }}
+              />
+            ) : aSupprimer === d.id ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-trait pt-3">
+                <p className="flex-1 text-xs text-texte/85">Supprimer définitivement cette demande ?</p>
+                <button
+                  type="button"
+                  disabled={occupe === d.id}
+                  onClick={() => void supprimer(d.id)}
+                  className="h-9 rounded-lg border border-rouge/70 px-3 text-xs font-semibold text-[#ff6b72] hover:bg-rouge/15"
+                >
+                  Oui, supprimer
+                </button>
+                <button type="button" onClick={() => setASupprimer(null)} className={boutonSecondaire}>
+                  Annuler
+                </button>
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-trait pt-3">
+                <button
+                  type="button"
+                  disabled={occupe === d.id}
+                  onClick={() => setEdition({ id: d.id, titre: d.titre, description: d.description, lien: d.lien, fichier: null })}
+                  className={boutonSecondaire}
+                >
+                  <IconeCrayon taille={14} />
+                  Modifier
+                </button>
+                <span className="flex-1" />
+                <button
+                  type="button"
+                  disabled={occupe === d.id}
+                  onClick={() => setASupprimer(d.id)}
+                  aria-label="Supprimer ma demande"
+                  title="Supprimer"
+                  className="flex h-9 w-11 items-center justify-center rounded-lg border border-rouge/50 bg-rouge/15 text-[#ff6b72] transition-colors hover:bg-rouge hover:text-white disabled:opacity-50"
+                >
+                  <IconeCorbeille taille={20} />
+                </button>
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -236,10 +310,12 @@ export function DemandesRecues() {
                     <BadgeStatut statut={d.statut} />
                   </span>
                 </div>
-                <p className="mt-0.5 font-jura text-gris">
-                  {NOM_FORMULE[d.formule]} · {d.typeMedia === 'video' ? 'Vidéo' : 'Image'} · reçue le {dateCourte(d.date)}
-                  {echeance(d) && ` · ${echeance(d)}`}
-                </p>
+                {d.modifieeLe && d.statut === 'en_attente' && (
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-md border border-rouge/50 bg-rouge/10 px-2 py-0.5 text-[11px] font-semibold text-white">
+                    <IconeCrayon taille={12} />
+                    Modifiée par la personne le {dateCourte(d.modifieeLe)} : à revérifier
+                  </p>
+                )}
                 {d.description && <p className="mt-1.5 [overflow-wrap:anywhere]">{d.description}</p>}
                 {d.lien && (
                   <p className="mt-1 [overflow-wrap:anywhere]">
@@ -284,6 +360,11 @@ export function DemandesRecues() {
                   <p className="mt-1.5 text-gris">Contenu ajouté directement par l'administration.</p>
                 )}
                 {d.statut === 'refuse' && d.motifRefus && <p className="mt-1.5 text-[#ff6b72]">Motif du refus : {d.motifRefus}</p>}
+                <p className="mt-2 font-jura text-gris">
+                  {NOM_FORMULE[d.formule]} · {d.typeMedia === 'video' ? 'Vidéo' : 'Image'} · reçue le {dateCourte(d.date)}
+                  {d.modifieeLe && ` · modifiée le ${dateCourte(d.modifieeLe)}`}
+                  {echeance(d) && ` · ${echeance(d)}`}
+                </p>
               </div>
             </div>
 
@@ -434,12 +515,15 @@ type Edition = {
 /** Admin : modifier le titre, la description, le lien (publicité) et remplacer le média. */
 function FormulaireModification({
   d,
+  membre = false,
   edition,
   onChange,
   onFermer,
   onEnregistre,
 }: {
   d: Demande
+  /** Formulaire ouvert par la personne elle-même (et non par l'admin). */
+  membre?: boolean
   edition: Edition
   onChange: (e: Edition) => void
   onFermer: () => void
@@ -482,13 +566,14 @@ function FormulaireModification({
     setEnvoi(true)
     setErreur('')
     try {
-      await backend.modifierDemande(d.id, {
+      const modification = {
         titre,
         description: edition.description,
         lien,
         fichier: edition.fichier?.fichier,
         typeMedia: edition.fichier?.type,
-      })
+      }
+      await (membre ? backend.modifierMaDemande(d.id, modification) : backend.modifierDemande(d.id, modification))
       onEnregistre()
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'La modification a échoué.')
@@ -500,7 +585,12 @@ function FormulaireModification({
 
   return (
     <div className="mt-3 flex flex-col gap-3 border-t border-trait pt-3">
-      <p className="text-xs font-semibold text-white">Modifier {d.statut === 'publie' ? 'la publication en ligne' : 'la demande'}</p>
+      <p className="text-xs font-semibold text-white">
+        {membre ? 'Modifier votre demande' : `Modifier ${d.statut === 'publie' ? 'la publication en ligne' : 'la demande'}`}
+      </p>
+      {membre && d.statut === 'publie' && (
+        <p className="-mt-1.5 text-[11px] text-gris">Après l’envoi, elle quitte le site le temps que l’équipe la revérifie.</p>
+      )}
 
       <div>
         <label htmlFor={`modif-titre-${d.id}`} className={etiquette}>
@@ -612,7 +702,7 @@ function FormulaireModification({
           className="flex h-9 items-center gap-1.5 rounded-lg bg-white px-3.5 text-xs font-semibold text-black disabled:opacity-60"
         >
           <IconeCoche taille={14} strokeWidth={2.6} />
-          {envoi ? 'Enregistrement…' : 'Enregistrer'}
+          {envoi ? 'Enregistrement…' : membre ? 'Envoyer la modification' : 'Enregistrer'}
         </button>
         <button type="button" disabled={envoi} onClick={onFermer} className={boutonSecondaire}>
           Annuler

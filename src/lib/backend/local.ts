@@ -221,6 +221,7 @@ export function creerBackendLocal(): Backend {
         date: new Date().toISOString(),
         datePublication: null,
         epingle: false,
+        modifieeLe: null,
       })
       ecrire(etat)
     },
@@ -325,7 +326,54 @@ export function creerBackendLocal(): Backend {
         date: maintenant,
         datePublication: maintenant,
         epingle: false,
+        modifieeLe: null,
       })
+      ecrire(etat)
+    },
+
+    async modifierMaDemande(id, m) {
+      const moi = exigerCompte()
+      const avant = lire().demandes.find((x) => x.id === id && x.userId === moi.id)
+      if (!avant) throw new Error('Demande introuvable.')
+      let nouvelleCle: string | null = null
+      if (m.fichier && m.typeMedia) {
+        nouvelleCle = identifiant()
+        await operation('readwrite', (mg) => mg.put(m.fichier!, nouvelleCle!))
+        await operation('readwrite', (mg) => mg.delete(avant.urlMedia))
+        const url = adresses.get(avant.urlMedia)
+        if (url) URL.revokeObjectURL(url)
+        adresses.delete(avant.urlMedia)
+      }
+      const etat = lire()
+      const d = etat.demandes.find((x) => x.id === id && x.userId === moi.id)
+      if (!d) throw new Error('Demande introuvable.')
+      d.titre = m.titre.trim()
+      d.description = m.description.trim()
+      d.lien = d.formule === 'publicite' ? m.lien.trim() : ''
+      if (nouvelleCle && m.typeMedia) {
+        d.urlMedia = nouvelleCle
+        d.typeMedia = m.typeMedia
+      }
+      // Comme en vrai : la demande repasse en vérification.
+      d.statut = 'en_attente'
+      d.motifRefus = ''
+      d.epingle = false
+      d.datePublication = null
+      d.modifieeLe = new Date().toISOString()
+      ecrire(etat)
+    },
+
+    async supprimerMaDemande(id) {
+      const moi = exigerCompte()
+      const etat = lire()
+      const d = etat.demandes.find((x) => x.id === id && x.userId === moi.id)
+      if (!d) throw new Error('Demande introuvable.')
+      await operation('readwrite', (m) => m.delete(d.urlMedia))
+      const url = adresses.get(d.urlMedia)
+      if (url) URL.revokeObjectURL(url)
+      adresses.delete(d.urlMedia)
+      etat.demandes = etat.demandes.filter((x) => x.id !== id)
+      etat.commentaires = etat.commentaires.filter((c) => c.mediaId !== `pub-${id}`)
       ecrire(etat)
     },
 

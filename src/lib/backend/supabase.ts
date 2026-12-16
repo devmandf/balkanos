@@ -94,10 +94,11 @@ type LigneDemande = {
   date: string
   date_publication: string | null
   epingle: boolean | null
+  modifiee_le: string | null
 }
 
 const COLONNES_DEMANDE =
-  'id, user_id, formule, nom, telephone, email, titre, description, lien, url_media, type_media, montant, operateur, ref_transaction, statut, motif_refus, date, date_publication, epingle'
+  'id, user_id, formule, nom, telephone, email, titre, description, lien, url_media, type_media, montant, operateur, ref_transaction, statut, motif_refus, date, date_publication, epingle, modifiee_le'
 
 function versDemande(l: LigneDemande): Demande {
   return {
@@ -120,6 +121,7 @@ function versDemande(l: LigneDemande): Demande {
     date: l.date,
     datePublication: l.date_publication,
     epingle: Boolean(l.epingle),
+    modifieeLe: l.modifiee_le ?? null,
   }
 }
 
@@ -329,6 +331,41 @@ export function creerBackendSupabase(): Backend {
         echec('La modification')
       }
       if (ancien && ancien !== nouveau) await sb.storage.from(SEAU).remove([ancien])
+    },
+
+    async modifierMaDemande(id, m) {
+      const sb = await client()
+      // Nouveau média : on l'envoie d'abord, on n'efface l'ancien qu'une fois la demande mise à jour.
+      let ancien: string | null = null
+      let nouveau: string | null = null
+      let url: string | null = null
+      if (m.fichier && m.typeMedia) {
+        const { data } = await sb.from('soumissions').select('url_media').eq('id', id).maybeSingle()
+        ancien = data ? cheminDepuisUrl((data as { url_media: string }).url_media) : null
+        url = await deposer(sb, m.fichier, m.typeMedia)
+        nouveau = cheminDepuisUrl(url)
+      }
+      const { error } = await sb.rpc('modifier_ma_demande', {
+        p_id: id,
+        p_titre: m.titre.trim(),
+        p_description: m.description.trim(),
+        p_lien: m.lien.trim(),
+        p_url_media: url,
+        p_type_media: url ? m.typeMedia : null,
+      })
+      if (error) {
+        if (nouveau) await sb.storage.from(SEAU).remove([nouveau])
+        echec('La modification')
+      }
+      if (ancien && ancien !== nouveau) await sb.storage.from(SEAU).remove([ancien])
+    },
+
+    async supprimerMaDemande(id) {
+      const sb = await client()
+      const { data, error } = await sb.rpc('supprimer_ma_demande', { p_id: id })
+      if (error) echec('La suppression')
+      const chemin = typeof data === 'string' ? cheminDepuisUrl(data) : null
+      if (chemin) await sb.storage.from(SEAU).remove([chemin])
     },
 
     async publierDirect(p) {

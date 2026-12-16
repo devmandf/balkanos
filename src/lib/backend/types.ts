@@ -46,6 +46,10 @@ export interface Backend {
   publierDirect(p: PublicationDirecte): Promise<void>
   /** Admin : modifie le titre, la description, le lien et (si un fichier est fourni) le média. */
   modifierDemande(id: string, m: ModificationDemande): Promise<void>
+  /** Membre : modifie SA demande ; elle repasse « en attente » pour être revérifiée. */
+  modifierMaDemande(id: string, m: ModificationDemande): Promise<void>
+  /** Membre : supprime SA demande et son média. */
+  supprimerMaDemande(id: string): Promise<void>
   /** Admin : épingle (ou détache) une publication en haut de la page Medias. 8 au maximum. */
   epingler(id: string, oui: boolean): Promise<void>
   /** Récupère le fichier d'une demande pour l'enregistrer. */
