@@ -1,10 +1,9 @@
 import { motion } from 'motion/react'
 import type { ComponentType } from 'react'
 import type { Section } from '../types'
-import { IconeEnveloppe, IconeJournal, IconeMedias } from './Icones'
+import { IconeEnveloppe, IconeMedias } from './Icones'
 
 const ENTREES: { id: Section; label: string; Icone: ComponentType<{ taille?: number; className?: string }> }[] = [
-  { id: 'actus', label: 'Actus', Icone: IconeJournal },
   { id: 'medias', label: 'Medias', Icone: IconeMedias },
   { id: 'contact', label: 'Contact', Icone: IconeEnveloppe },
 ]

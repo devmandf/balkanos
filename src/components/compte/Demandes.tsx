@@ -4,8 +4,8 @@ import { backend } from '../../lib/backend'
 import { FORMATS_ACCEPTES, poids, verifierFichier } from '../../lib/fichiers'
 import { NOM_FORMULE, dateCourte, enregistrerFichier, lienPropre, prix, slug, tarif } from '../../lib/outils'
 import { useNavigation } from '../../lib/session'
-import type { Demande, Statut, TypeMedia } from '../../types'
-import { IconeCoche, IconeCorbeille, IconeCrayon, IconeFermer, IconeHorloge, IconeTelecharger } from '../Icones'
+import { MAX_EPINGLES, type Demande, type Statut, type TypeMedia } from '../../types'
+import { IconeCoche, IconeCorbeille, IconeCrayon, IconeFermer, IconeHorloge, IconePunaise, IconeTelecharger } from '../Icones'
 
 const JOUR = 24 * 60 * 60 * 1000
 
@@ -129,10 +129,11 @@ export function MesDemandes() {
 
 /* ================================================================= Admin */
 
-type Filtre = Statut | 'toutes'
+type Filtre = Statut | 'toutes' | 'epingles'
 const FILTRES: { id: Filtre; nom: string }[] = [
   { id: 'en_attente', nom: 'En attente' },
   { id: 'publie', nom: 'Acceptées' },
+  { id: 'epingles', nom: 'Épinglés' },
   { id: 'refuse', nom: 'Refusées' },
   { id: 'toutes', nom: 'Toutes' },
 ]
@@ -174,8 +175,10 @@ export function DemandesRecues() {
       false,
     )
 
-  const compte = (f: Filtre) => (demandes ?? []).filter((d) => f === 'toutes' || d.statut === f).length
-  const visibles = (demandes ?? []).filter((d) => filtre === 'toutes' || d.statut === filtre)
+  const dansFiltre = (d: Demande, f: Filtre) => f === 'toutes' || (f === 'epingles' ? d.epingle : d.statut === f)
+  const compte = (f: Filtre) => (demandes ?? []).filter((d) => dansFiltre(d, f)).length
+  const visibles = (demandes ?? []).filter((d) => dansFiltre(d, filtre))
+  const nbEpingles = compte('epingles')
 
   return (
     <div className="flex flex-col gap-3">
@@ -191,7 +194,11 @@ export function DemandesRecues() {
                 filtre === f.id ? 'border-white/55 bg-white/8 text-white' : 'border-trait text-gris hover:text-white'
               }`}
             >
-              {f.nom} <span className="ml-1 font-jura tabular-nums opacity-70">{compte(f.id)}</span>
+              {f.nom}{' '}
+              <span className="ml-1 font-jura tabular-nums opacity-70">
+                {compte(f.id)}
+                {f.id === 'epingles' && `/${MAX_EPINGLES}`}
+              </span>
             </button>
           ))}
         </div>
@@ -219,7 +226,15 @@ export function DemandesRecues() {
               <div className="min-w-0 flex-1 text-xs leading-relaxed text-texte/80">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <p className="min-w-0 text-sm font-semibold leading-snug text-white [overflow-wrap:anywhere]">{d.titre}</p>
-                  <BadgeStatut statut={d.statut} />
+                  <span className="flex shrink-0 gap-1.5">
+                    {d.epingle && (
+                      <span className="inline-flex h-6 items-center gap-1 rounded-full border border-rouge/70 px-2.5 text-[11px] font-semibold text-white">
+                        <IconePunaise taille={12} strokeWidth={2.2} />
+                        Épinglé
+                      </span>
+                    )}
+                    <BadgeStatut statut={d.statut} />
+                  </span>
                 </div>
                 <p className="mt-0.5 font-jura text-gris">
                   {NOM_FORMULE[d.formule]} · {d.typeMedia === 'video' ? 'Vidéo' : 'Image'} · reçue le {dateCourte(d.date)}
@@ -367,6 +382,18 @@ export function DemandesRecues() {
                     <IconeCrayon taille={14} />
                     Modifier
                   </button>
+                  {d.statut === 'publie' && d.formule === 'publication' && (
+                    <button
+                      type="button"
+                      disabled={occupe === d.id || (!d.epingle && nbEpingles >= MAX_EPINGLES)}
+                      title={!d.epingle && nbEpingles >= MAX_EPINGLES ? `Déjà ${MAX_EPINGLES} médias épinglés : détachez-en un d'abord.` : undefined}
+                      onClick={() => void agir(d.id, () => backend.epingler(d.id, !d.epingle))}
+                      className={`${boutonSecondaire} disabled:opacity-40`}
+                    >
+                      <IconePunaise taille={14} />
+                      {d.epingle ? 'Détacher' : 'Épingler'}
+                    </button>
+                  )}
                   <span className="flex-1" />
                   <button type="button" disabled={occupe === d.id} onClick={() => void telecharger(d)} className={boutonSecondaire}>
                     <IconeTelecharger taille={14} />

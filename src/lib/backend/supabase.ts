@@ -93,10 +93,11 @@ type LigneDemande = {
   motif_refus: string | null
   date: string
   date_publication: string | null
+  epingle: boolean | null
 }
 
 const COLONNES_DEMANDE =
-  'id, user_id, formule, nom, telephone, email, titre, description, lien, url_media, type_media, montant, operateur, ref_transaction, statut, motif_refus, date, date_publication'
+  'id, user_id, formule, nom, telephone, email, titre, description, lien, url_media, type_media, montant, operateur, ref_transaction, statut, motif_refus, date, date_publication, epingle'
 
 function versDemande(l: LigneDemande): Demande {
   return {
@@ -118,6 +119,7 @@ function versDemande(l: LigneDemande): Demande {
     motifRefus: l.motif_refus ?? '',
     date: l.date,
     datePublication: l.date_publication,
+    epingle: Boolean(l.epingle),
   }
 }
 
@@ -132,6 +134,7 @@ type LignePubliee = {
   /** Envoyé par un membre : expire après sa durée d'affichage. */
   temporaire: boolean
   date_publication: string
+  epingle: boolean | null
 }
 
 type LigneCommentaire = { id: string; media_id: string; user_id: string; pseudo: string; texte: string; date: string }
@@ -162,6 +165,7 @@ function refusDeLaBase(message: string): string | null {
   if (message.includes('Trop de demandes')) return 'Vous avez déjà 5 demandes en attente. Attendez leur traitement avant d’en envoyer une autre.'
   if (message.includes('Trop de commentaires')) return 'Doucement : 5 commentaires par minute au maximum.'
   if (message.includes('Pseudo réservé')) return 'Ce pseudo est réservé. Choisissez-en un autre.'
+  if (message.includes('Trop d epingles')) return 'Déjà 8 médias épinglés. Détachez-en un avant d’en épingler un autre.'
   return null
 }
 
@@ -345,6 +349,13 @@ export function creerBackendSupabase(): Backend {
       if (error) echec('La publication')
     },
 
+    async epingler(id, oui) {
+      const sb = await client()
+      const { data, error } = await sb.from('soumissions').update({ epingle: oui }).eq('id', id).select('id')
+      if (error) throw new Error(refusDeLaBase(error.message) ?? 'L’épinglage a échoué. Vérifiez votre connexion puis réessayez.')
+      if (!data?.length) echec('L’épinglage')
+    },
+
     async telechargerMedia(d) {
       const reponse = await fetch(d.urlMedia)
       if (!reponse.ok) echec('Le téléchargement')
@@ -355,7 +366,7 @@ export function creerBackendSupabase(): Backend {
       const sb = await client()
       const { data, error } = await sb
         .from('contenus_publies')
-        .select('id, formule, titre, description, lien, url_media, type_media, temporaire, date_publication')
+        .select('id, formule, titre, description, lien, url_media, type_media, temporaire, date_publication, epingle')
         .order('date_publication', { ascending: false })
         .limit(300)
       if (error || !data) return { medias: [], pub: null }
@@ -376,6 +387,7 @@ export function creerBackendSupabase(): Backend {
             type: l.type_media,
             src: l.url_media,
             texte: l.description,
+            epingle: Boolean(l.epingle),
           })
         }
       }

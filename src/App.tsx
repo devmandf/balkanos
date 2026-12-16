@@ -5,13 +5,12 @@ import Footer from './components/Footer'
 import Header from './components/Header'
 import MediaDetail from './components/MediaDetail'
 import Medias from './components/Medias'
-import NewsGrid from './components/NewsGrid'
 import SideNav from './components/SideNav'
 import ClickSpark from './components/bits/ClickSpark'
 import Noise from './components/bits/Noise'
 import Compte from './components/compte/Compte'
 import Contact from './components/contact/Contact'
-import { DEMO_EN_LOCAL, NOMBRE_CARTES } from './config'
+import { DEMO_EN_LOCAL } from './config'
 import actusDemo from './data/actus.json'
 import videosDemo from './data/videos.json'
 import { backend } from './lib/backend'
@@ -19,7 +18,6 @@ import { ContexteNavigation, FournisseurSession } from './lib/session'
 import type { Media, PubPubliee, Section } from './types'
 
 const TITRES: Record<Section, string> = {
-  actus: 'Actualités',
   medias: 'Medias',
   contact: 'Contact — publier un contenu',
   compte: 'Mon compte',
@@ -40,7 +38,7 @@ export default function App() {
 }
 
 function Site() {
-  const [section, setSection] = useState<Section>('actus')
+  const [section, setSection] = useState<Section>('medias')
   const [ouvert, setOuvert] = useState<Media | null>(null)
   const [publies, setPublies] = useState<{ medias: Media[]; pub: PubPubliee | null }>({ medias: [], pub: null })
   // Première arrivée sur la page : apparition en cascade (header → nav → cartes → pub → footer).
@@ -55,13 +53,14 @@ function Site() {
 
   useEffect(rafraichir, [rafraichir])
 
-  const actus = useMemo(
-    () => [...publies.medias, ...(AFFICHER_DEMO ? (actusDemo as Media[]) : [])].sort(parDate).slice(0, NOMBRE_CARTES),
-    [publies],
-  )
-  // Médias : TOUTES les images et vidéos publiées (la section a sa recherche et ses pages).
+  // Médias : TOUTES les images et vidéos publiées (8 épinglés en haut, puis les autres par pages).
   const medias = useMemo(
-    () => [...publies.medias, ...(AFFICHER_DEMO ? [...(actusDemo as Media[]), ...(videosDemo as Media[])] : [])].sort(parDate),
+    () =>
+      [
+        ...publies.medias,
+        // Démo locale : les 8 premières actualités de démonstration sont « épinglées ».
+        ...(AFFICHER_DEMO ? [...(actusDemo as Media[]).map((m, i) => ({ ...m, epingle: i < 8 })), ...(videosDemo as Media[])] : []),
+      ].sort(parDate),
     [publies],
   )
 
@@ -120,15 +119,6 @@ function Site() {
                   transition={{ duration: 0.28, ease: [0.2, 0.7, 0.2, 1] }}
                   className="fit:h-full"
                 >
-                  {section === 'actus' && (
-                    <NewsGrid
-                      items={actus}
-                      onOuvrir={setOuvert}
-                      delaiBase={delaiCartes}
-                      inactive={!!ouvert}
-                      vide="Aucune actualité pour le moment."
-                    />
-                  )}
                   {section === 'medias' && <Medias items={medias} onOuvrir={setOuvert} delaiBase={delaiCartes} inactive={!!ouvert} />}
                   {section === 'contact' && <Contact />}
                   {section === 'compte' && <Compte />}

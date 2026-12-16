@@ -29,6 +29,14 @@ export const IconeJournal = (p: Props) => (
   </Icone>
 )
 
+/** Punaise : média épinglé en haut de la page Medias. */
+export const IconePunaise = (p: Props) => (
+  <Icone {...p}>
+    <path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z" />
+    <path d="M12 14v6" />
+  </Icone>
+)
+
 export const IconeVideos = (p: Props) => (
   <Icone {...p}>
     <circle cx="12" cy="12" r="9" />

@@ -7,6 +7,7 @@
 
 import { DUREE_AFFICHAGE_JOURS, DUREE_PUBLICITE_JOURS, LIMITES, NOM_SITE } from '../../config'
 import {
+  MAX_EPINGLES,
   PREFERENCES_DEFAUT,
   type Commentaire,
   type Demande,
@@ -219,6 +220,7 @@ export function creerBackendLocal(): Backend {
         motifRefus: '',
         date: new Date().toISOString(),
         datePublication: null,
+        epingle: false,
       })
       ecrire(etat)
     },
@@ -241,6 +243,19 @@ export function creerBackendLocal(): Backend {
       if (statut === 'publie' && d.statut !== 'publie') d.datePublication = new Date().toISOString()
       d.statut = statut
       d.motifRefus = statut === 'refuse' ? motif.trim() : ''
+      if (statut !== 'publie') d.epingle = false
+      ecrire(etat)
+    },
+
+    async epingler(id, oui) {
+      exigerAdmin()
+      const etat = lire()
+      const d = etat.demandes.find((x) => x.id === id)
+      if (!d) throw new Error('Demande introuvable.')
+      if (oui && !d.epingle && etat.demandes.filter((x) => x.epingle && x.statut === 'publie').length >= MAX_EPINGLES) {
+        throw new Error('Déjà 8 médias épinglés. Détachez-en un avant d’en épingler un autre.')
+      }
+      d.epingle = oui && d.statut === 'publie'
       ecrire(etat)
     },
 
@@ -309,6 +324,7 @@ export function creerBackendLocal(): Backend {
         motifRefus: '',
         date: maintenant,
         datePublication: maintenant,
+        epingle: false,
       })
       ecrire(etat)
     },
@@ -343,6 +359,7 @@ export function creerBackendLocal(): Backend {
             type: d.typeMedia,
             src: await adresse(d.urlMedia),
             texte: d.description,
+            epingle: Boolean(d.epingle),
           })
         }
       }

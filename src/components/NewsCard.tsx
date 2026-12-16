@@ -10,11 +10,13 @@ type Props = {
   index: number
   delaiBase?: number
   onOuvrir: (m: Media) => void
+  /** Grille 4 × 3 fixe : à 1024–1279 px (3 colonnes), les cartes au-delà de la 9e sont cachées. */
+  limiterA9?: boolean
 }
 
 export const TRANSITION_CARTE = { duration: 0.34, ease: [0.2, 0.7, 0.2, 1] as const }
 
-export default function NewsCard({ media, index, delaiBase = 0, onOuvrir }: Props) {
+export default function NewsCard({ media, index, delaiBase = 0, onOuvrir, limiterA9 = true }: Props) {
   const delay = delaiBase + index * 0.04
   const estVideo = media.type === 'video'
 
@@ -32,7 +34,7 @@ export default function NewsCard({ media, index, delaiBase = 0, onOuvrir }: Prop
         layout: TRANSITION_CARTE,
       }}
       style={{ borderRadius: 12 }}
-      className="surface spotlight group/carte relative flex min-h-0 min-w-0 flex-col overflow-hidden text-left lg:max-xl:nth-[n+10]:hidden"
+      className={`surface spotlight group/carte relative flex min-h-0 min-w-0 flex-col overflow-hidden text-left ${limiterA9 ? 'lg:max-xl:nth-[n+10]:hidden' : ''}`}
     >
       {/* Vignette */}
       <span className="relative block aspect-video w-full overflow-hidden bg-black fit:aspect-auto fit:min-h-0 fit:flex-1">

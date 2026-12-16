@@ -14,9 +14,14 @@ export type Media = {
   poster?: string
   /** Description affichée quand la carte est agrandie. */
   texte?: string
+  /** Épinglé par l'admin : affiché en haut de la page Medias. */
+  epingle?: boolean
 }
 
-export type Section = 'actus' | 'medias' | 'contact' | 'compte'
+export type Section = 'medias' | 'contact' | 'compte'
+
+/** Nombre maximal de médias épinglés en haut de la page Medias. */
+export const MAX_EPINGLES = 8
 
 /* ------------------------------------------------------------------ Comptes */
 
@@ -68,6 +73,8 @@ export type Demande = {
   motifRefus: string
   date: string
   datePublication: string | null
+  /** Épinglé en haut de la page Medias (admin uniquement). */
+  epingle: boolean
 }
 
 export type NouvelleDemande = {
