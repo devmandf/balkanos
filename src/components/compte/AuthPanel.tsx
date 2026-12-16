@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { MODE_DEMO, backend } from '../../lib/backend'
-import { IconeFermer } from '../Icones'
+import { IconeFermer, IconeOeil, IconeOeilBarre } from '../Icones'
 
 type Props = {
   /** Appelé dès que la personne est connectée. */
@@ -17,6 +17,7 @@ export default function AuthPanel({ onSucces, intro }: Props) {
   const [inscription, setInscription] = useState(false)
   const [email, setEmail] = useState('')
   const [motDePasse, setMotDePasse] = useState('')
+  const [voirMdp, setVoirMdp] = useState(false)
   const [pseudo, setPseudo] = useState('')
   const [message, setMessage] = useState<{ texte: string; erreur: boolean } | null>(null)
   const [attente, setAttente] = useState(false)
@@ -92,15 +93,31 @@ export default function AuthPanel({ onSucces, intro }: Props) {
           <label htmlFor={`${id}-mdp`} className="mb-1 block text-xs font-medium text-texte/85">
             Mot de passe {inscription && <span className="font-normal text-gris">(8 caractères minimum)</span>}
           </label>
-          <input
-            id={`${id}-mdp`}
-            className="champ"
-            type="password"
-            value={motDePasse}
-            maxLength={72}
-            autoComplete={inscription ? 'new-password' : 'current-password'}
-            onChange={(e) => setMotDePasse(e.target.value)}
-          />
+          <div className="relative">
+            <input
+              id={`${id}-mdp`}
+              className="champ pr-12"
+              type={voirMdp ? 'text' : 'password'}
+              value={motDePasse}
+              maxLength={72}
+              autoComplete={inscription ? 'new-password' : 'current-password'}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(e) => setMotDePasse(e.target.value)}
+            />
+            {/* L'œil : montrer ou cacher le mot de passe tapé. */}
+            <button
+              type="button"
+              onClick={() => setVoirMdp((v) => !v)}
+              aria-label={voirMdp ? 'Cacher le mot de passe' : 'Afficher le mot de passe'}
+              aria-pressed={voirMdp}
+              title={voirMdp ? 'Cacher le mot de passe' : 'Afficher le mot de passe'}
+              className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              {voirMdp ? <IconeOeilBarre taille={20} /> : <IconeOeil taille={20} />}
+            </button>
+          </div>
         </div>
 
         {message && (
