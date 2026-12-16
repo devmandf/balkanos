@@ -7,6 +7,7 @@ import { MAX_EPINGLES, type Demande, type Statut } from '../../types'
 import EditeurMedias, { depuisDemande, finaliser, type ElementEditeur } from '../contact/EditeurMedias'
 import { FORMAT_CARTE, FORMAT_PUB } from '../contact/Recadreur'
 import MaintenirPourConfirmer from '../MaintenirPourConfirmer'
+import BoutonActualiser from './BoutonActualiser'
 import { IconeCoche, IconeCorbeille, IconeCrayon, IconeFermer, IconeHorloge, IconePunaise, IconeTelecharger } from '../Icones'
 
 const JOUR = 24 * 60 * 60 * 1000
@@ -57,15 +58,24 @@ function Vignette({ d, lecture = false }: { d: Demande; lecture?: boolean }) {
 function useDemandes(charge: () => Promise<Demande[]>) {
   const [demandes, setDemandes] = useState<Demande[] | null>(null)
   const [erreur, setErreur] = useState('')
-  const recharger = useCallback(() => {
-    charge()
-      .then((l) => {
-        setDemandes(l)
-        setErreur('')
-      })
-      .catch((e: unknown) => setErreur(e instanceof Error ? e.message : 'Chargement impossible.'))
-  }, [charge])
-  useEffect(recharger, [recharger])
+  /** Recharge la liste ; renvoie vrai si tout s'est bien passé (pour l'animation « À jour »). */
+  const recharger = useCallback(
+    () =>
+      charge()
+        .then((l) => {
+          setDemandes(l)
+          setErreur('')
+          return true
+        })
+        .catch((e: unknown) => {
+          setErreur(e instanceof Error ? e.message : 'Chargement impossible.')
+          return false
+        }),
+    [charge],
+  )
+  useEffect(() => {
+    void recharger()
+  }, [recharger])
   return { demandes, erreur, setErreur, recharger }
 }
 
@@ -105,9 +115,8 @@ export function MesDemandes() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] text-gris">Suivez ici l'avancement de vos envois.</p>
         <div className="flex gap-2">
-          <button type="button" onClick={recharger} className={boutonSecondaire}>
-            Actualiser
-          </button>
+          <BoutonActualiser onActualiser={recharger} />
+
           <button type="button" data-spark onClick={() => aller('publier')} className="h-9 rounded-lg bg-white px-3 text-xs font-semibold text-black">
             Publier un contenu
           </button>
@@ -274,9 +283,8 @@ export function DemandesRecues() {
             </button>
           ))}
         </div>
-        <button type="button" onClick={recharger} className={boutonSecondaire}>
-          Actualiser
-        </button>
+        <BoutonActualiser onActualiser={recharger} />
+
       </div>
 
       {erreur && (
