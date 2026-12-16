@@ -326,20 +326,28 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
             value={brouillon.nom}
             onChange={(e) => modifier({ nom: e.target.value })}
           />
-          <input
-            className={champ}
-            type="tel"
-            inputMode="tel"
-            aria-label="Votre numéro"
-            placeholder="+"
-            autoComplete="tel"
-            maxLength={20}
-            value={brouillon.telephone}
-            onChange={(e) => modifier({ telephone: e.target.value })}
-            // Le numéro commence par l'indicatif du pays : « + » est posé dès qu'on touche le champ.
-            onFocus={() => !brouillon.telephone && modifier({ telephone: '+' })}
-            onBlur={() => brouillon.telephone.trim() === '+' && modifier({ telephone: '' })}
-          />
+          <div className="relative">
+            <input
+              className={champ}
+              type="tel"
+              inputMode="tel"
+              aria-label="Votre numéro"
+              autoComplete="tel"
+              maxLength={20}
+              value={brouillon.telephone}
+              onChange={(e) => modifier({ telephone: e.target.value })}
+              // Le numéro commence par l'indicatif du pays : « + » est posé dès qu'on touche le champ.
+              onFocus={() => !brouillon.telephone && modifier({ telephone: '+' })}
+              onBlur={() => brouillon.telephone.trim() === '+' && modifier({ telephone: '' })}
+            />
+            {/* Texte gris « Numéro » juste après le « + », tant que rien n'est tapé. */}
+            {['', '+'].includes(brouillon.telephone.trim()) && (
+              <span aria-hidden className="pointer-events-none absolute inset-y-0 left-4 flex items-center whitespace-pre text-[17px]">
+                <span className={brouillon.telephone ? 'invisible' : 'text-gris'}>+</span>
+                <span className="text-gris">Numéro</span>
+              </span>
+            )}
+          </div>
         </div>
       </>
     )

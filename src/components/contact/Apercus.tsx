@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { TEXTES } from '../../config'
-import { dateCourte } from '../../lib/outils'
+import { datePublication } from '../../lib/outils'
 import type { TypeMedia } from '../../types'
 import { IconeTeleverser } from '../Icones'
 
@@ -96,9 +96,9 @@ export function ApercuAgrandi({ src, type, titre, description }: Contenu) {
         <Visuel src={src} type={type} ajuste="object-contain" icone={48} />
       </span>
       <div className="border-t border-trait px-4 py-3.5">
-        <p className="font-jura text-[11px] font-semibold uppercase tracking-[0.2em] text-gris">Annonce · {dateCourte(new Date().toISOString())}</p>
-        <p className="mt-1.5 text-[19px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{titre.trim()}</p>
+        <p className="text-[19px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{titre.trim()}</p>
         {description?.trim() && <p className="mt-1.5 text-[13px] leading-relaxed text-texte/75 [overflow-wrap:anywhere]">{description.trim()}</p>}
+        <p className="mt-2.5 font-jura text-[12px] text-gris">{datePublication(new Date().toISOString())}</p>
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { dateCourte } from '../lib/outils'
+import { datePublication } from '../lib/outils'
 import { useSession } from '../lib/session'
 import type { Media } from '../types'
 import Commentaires from './Commentaires'
@@ -40,11 +40,9 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
         <div className="flex min-h-0 flex-1 flex-col border-t border-trait lg:w-[40%] lg:flex-none xl:w-[38%] lg:border-l lg:border-t-0">
           {/* Titre et description */}
           <div className="defile max-h-[45%] shrink-0 border-b border-trait px-5 py-4 xl:px-6 xl:py-5">
-            <p className="font-jura text-[11px] font-semibold uppercase tracking-[0.2em] text-gris">
-              {[media.categorie, dateCourte(media.date)].filter(Boolean).join(' · ')}
-            </p>
-            <h2 className="mt-2 text-[clamp(16px,1.35vw,21px)] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{media.titre}</h2>
+            <h2 className="text-[clamp(16px,1.35vw,21px)] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{media.titre}</h2>
             {media.texte && <p className="mt-2 text-[13px] leading-relaxed text-texte/75 [overflow-wrap:anywhere]">{media.texte}</p>}
+            <p className="mt-2.5 font-jura text-[12px] text-gris">{datePublication(media.date)}</p>
           </div>
 
           <Commentaires mediaId={media.id} />

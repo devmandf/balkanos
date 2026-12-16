@@ -149,7 +149,7 @@ export default function Recadreur({ src, format, cadrage, onChange, onChanger }:
         onPointerMove={glisse}
         onPointerUp={lacher}
         onPointerCancel={lacher}
-        className={`relative w-full cursor-grab touch-none select-none overflow-hidden rounded-2xl bg-black active:cursor-grabbing ${format >= 1 ? 'aspect-[16/10]' : 'h-[min(46dvh,420px)]'}`}
+        className={`relative w-full cursor-grab touch-none select-none overflow-hidden rounded-2xl bg-black active:cursor-grabbing ${format >= 1 ? 'aspect-[16/9]' : 'h-[min(46dvh,420px)]'}`}
       >
         {s > 0 && (
           <img
@@ -171,16 +171,6 @@ export default function Recadreur({ src, format, cadrage, onChange, onChanger }:
           <span className="absolute inset-x-0 top-1/3 h-px bg-white/25" />
           <span className="absolute inset-x-0 top-2/3 h-px bg-white/25" />
         </span>
-        {onChanger && (
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={onChanger}
-            className="absolute right-2.5 top-2.5 rounded-lg bg-black/70 px-3 py-1.5 text-[14px] font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/90"
-          >
-            Changer
-          </button>
-        )}
       </div>
 
       <div className="flex items-center gap-2 px-1">
@@ -201,6 +191,16 @@ export default function Recadreur({ src, format, cadrage, onChange, onChanger }:
           +
         </button>
       </div>
+
+      {onChanger && (
+        <button
+          type="button"
+          onClick={onChanger}
+          className="h-8 self-center rounded-lg border border-rouge/45 bg-rouge/15 px-3.5 text-[14px] font-medium text-white transition-colors hover:bg-rouge/30"
+        >
+          Changer l’image
+        </button>
+      )}
     </div>
   )
 }

@@ -80,6 +80,11 @@ export function prix(montant: number): string {
   return `${montant.toLocaleString('fr-FR').replace(/ | /g, ' ')} ${DEVISE}`
 }
 
+/** Date affichée sous une carte ouverte : « 2026-12-16 » → « 16 Déc. 2026 » */
+export function datePublication(iso: string): string {
+  return dateCourte(iso).replace(/ (\p{L})/u, (_, l: string) => ` ${l.toUpperCase()}`)
+}
+
 /** « 2026-11-16 » → « 16 nov. 2026 » */
 export function dateCourte(iso: string): string {
   const d = new Date(iso)
