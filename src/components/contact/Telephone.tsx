@@ -1,4 +1,4 @@
-import { AsYouType, getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js'
+import { AsYouType, Metadata, getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js'
 import { useMemo, useState } from 'react'
 
 export const PAYS_DEPART: CountryCode = 'SN'
@@ -31,8 +31,23 @@ export function numeroComplet(pays: CountryCode, saisie: string) {
   return `+${getCountryCallingCode(pays)} ${formaterNumero(pays, chiffres)}`.slice(0, 20)
 }
 
-export function numeroValide(pays: CountryCode, saisie: string) {
-  return Boolean(parsePhoneNumberFromString(saisie.replace(/\D/g, ''), pays)?.isValid())
+/** Ce qui ne va pas dans le numéro (message court), ou null s'il est bon. */
+export function erreurNumero(pays: CountryCode, saisie: string): string | null {
+  let chiffres = saisie.replace(/\D/g, '')
+  if (!chiffres) return 'Écrivez votre numéro'
+  if (parsePhoneNumberFromString(chiffres, pays)?.isValid()) return null
+
+  // Longueurs normales d'un numéro dans ce pays (ex. Sénégal : 9 chiffres).
+  const meta = new Metadata()
+  meta.selectNumberingPlan(pays)
+  const longueurs = meta.numberingPlan?.possibleLengths() ?? []
+  // Le « 0 » du début (France : 06…) ne compte pas.
+  const prefixe = (meta.numberingPlan as unknown as { nationalPrefix?: () => string | undefined } | undefined)?.nationalPrefix?.()
+  if (prefixe && chiffres.startsWith(prefixe) && chiffres.length > Math.min(...longueurs)) chiffres = chiffres.slice(prefixe.length)
+
+  if (longueurs.length && chiffres.length > Math.max(...longueurs)) return 'Trop de chiffres : vérifiez votre numéro'
+  if (longueurs.length && chiffres.length < Math.min(...longueurs)) return 'Il manque des chiffres à votre numéro'
+  return 'Ce numéro n’existe pas : vérifiez-le'
 }
 
 type Props = {

@@ -11,7 +11,7 @@ import { ApercuAgrandi, Visuel } from './Apercus'
 import Conditions from './Conditions'
 import Recadreur, { CADRAGE_DEPART, recadrer, type Cadrage } from './Recadreur'
 import type { Brouillon } from './Contact'
-import Telephone, { PAYS_DEPART, numeroComplet, numeroValide } from './Telephone'
+import Telephone, { PAYS_DEPART, erreurNumero, numeroComplet } from './Telephone'
 import type { CountryCode } from 'libphonenumber-js'
 
 type Props = {
@@ -142,8 +142,8 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
     }
     if (ecran === 3) {
       if (brouillon.nom.trim().length < 2) return 'Écrivez votre nom'
-      if (!saisieTel.trim()) return 'Écrivez votre numéro'
-      if (!numeroValide(pays, saisieTel)) return 'Ce numéro est incomplet'
+      const probleme = erreurNumero(pays, saisieTel)
+      if (probleme) return probleme
     }
     return null
   }
