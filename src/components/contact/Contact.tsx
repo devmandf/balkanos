@@ -5,6 +5,7 @@ import { backend } from '../../lib/backend'
 import { useNavigation, useSession } from '../../lib/session'
 import type { Formule, TypeMedia } from '../../types'
 import { IconeCoche } from '../Icones'
+import AuthPanel from '../compte/AuthPanel'
 import ContactForm from './ContactForm'
 import PaymentStep from './PaymentStep'
 
@@ -51,7 +52,7 @@ const glisse = {
 
 /** Section Publier : formulaire + aperçus → (paiement par QR, si actif) → confirmation. */
 export default function Contact() {
-  const { utilisateur } = useSession()
+  const { utilisateur, pret } = useSession()
   const { aller } = useNavigation()
   const [etape, setEtape] = useState<Etape>('formulaire')
   const [brouillon, setBrouillon] = useState<Brouillon>(VIDE)
@@ -117,6 +118,20 @@ export default function Contact() {
     setBrouillon({ ...VIDE, email: brouillon.email })
     setResultat(null)
     changerEtape('formulaire')
+  }
+
+  // Pas connecté : on propose tout de suite de créer un compte ou de se connecter.
+  if (!pret) return <div className="surface rounded-xl p-6 text-sm text-gris fit:h-full">Chargement…</div>
+  if (!utilisateur) {
+    return (
+      <div className="surface defile rounded-xl px-5 py-8 fit:h-full">
+        <div className="mx-auto mb-6 max-w-sm text-center">
+          <h2 className="text-[22px] font-semibold text-white">Publier sur Balkanos</h2>
+          <p className="mt-1.5 text-[14px] text-gris">Créez un compte ou connectez-vous pour commencer.</p>
+        </div>
+        <AuthPanel inscriptionDabord />
+      </div>
+    )
   }
 
   return (

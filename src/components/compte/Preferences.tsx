@@ -32,13 +32,13 @@ export default function Preferences() {
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor={`${id}-pseudo`} className="mb-1 block text-xs font-medium text-texte/85">
-            Pseudo <span className="font-normal text-gris">(affiché avec vos commentaires)</span>
+            Pseudo
           </label>
           <input id={`${id}-pseudo`} className="champ" maxLength={30} value={pseudo} onChange={(e) => setPseudo(e.target.value)} />
         </div>
         <div>
           <label htmlFor={`${id}-email`} className="mb-1 block text-xs font-medium text-texte/85">
-            E-mail du compte
+            Mail
           </label>
           <input id={`${id}-email`} className="champ opacity-60" value={utilisateur?.email ?? ''} readOnly />
         </div>

@@ -1,22 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { LIMITES, NOM_OFFRE_GRATUITE, NOM_SITE, OPERATEURS, PAIEMENT_ACTIF } from '../../config'
+import { LIMITES, NOM_SITE, OPERATEURS } from '../../config'
 import { backend } from '../../lib/backend'
-import { FORMATS_ACCEPTES, poids, verifierFichier } from '../../lib/fichiers'
+import { FORMATS_ACCEPTES, verifierFichier } from '../../lib/fichiers'
 import { NOM_FORMULE, dateCourte, enregistrerFichier, lienPropre, prix, slug, tarif } from '../../lib/outils'
 import { useNavigation } from '../../lib/session'
 import { MAX_EPINGLES, type Demande, type Statut, type TypeMedia } from '../../types'
+import Recadreur, { CADRAGE_DEPART, recadrer, type Cadrage } from '../contact/Recadreur'
 import { IconeCoche, IconeCorbeille, IconeCrayon, IconeFermer, IconeHorloge, IconePunaise, IconeTelecharger } from '../Icones'
 
 const JOUR = 24 * 60 * 60 * 1000
 
-const STATUTS: Record<Statut, { nom: string; classe: string; Icone: typeof IconeCoche }> = {
-  en_attente: { nom: 'En attente', classe: 'border-white/15 text-gris', Icone: IconeHorloge },
-  publie: { nom: 'Acceptée', classe: 'border-white/50 text-white', Icone: IconeCoche },
-  refuse: { nom: 'Refusée', classe: 'border-rouge/70 text-[#ff6b72]', Icone: IconeFermer },
+const STATUTS: Record<Statut | 'termine', { nom: string; classe: string; Icone: typeof IconeCoche }> = {
+  en_attente: { nom: 'En attente', classe: 'border-rouge bg-rouge text-white', Icone: IconeHorloge },
+  publie: { nom: 'En ligne', classe: 'border-[#2ecc71] bg-[#2ecc71]/15 text-[#4ee08a]', Icone: IconeCoche },
+  refuse: { nom: 'Refusée', classe: 'border-white/20 text-gris', Icone: IconeFermer },
+  termine: { nom: 'Terminée', classe: 'border-white/20 text-gris', Icone: IconeHorloge },
 }
 
-export function BadgeStatut({ statut }: { statut: Statut }) {
-  const { nom, classe, Icone } = STATUTS[statut]
+/** « Affichage terminé » : contenu accepté dont la durée d'affichage est passée. */
+const termine = (d: Demande) => echeance(d) === 'Affichage terminé'
+
+export function BadgeStatut({ d }: { d: Demande }) {
+  const { nom, classe, Icone } = STATUTS[termine(d) ? 'termine' : d.statut]
   return (
     <span className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold ${classe}`}>
       <Icone taille={12} strokeWidth={2.4} />
@@ -128,17 +133,10 @@ export function MesDemandes() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <p className="min-w-0 text-sm font-semibold leading-snug text-white [overflow-wrap:anywhere]">{d.titre}</p>
-                  <BadgeStatut statut={d.statut} />
+                  <BadgeStatut d={d} />
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-texte/80">
-                  {d.statut === 'en_attente' && (PAIEMENT_ACTIF ? 'Paiement et contenu en cours de vérification.' : 'Contenu en cours de vérification par l’équipe Balkanos.')}
-                  {d.statut === 'publie' && echeance(d)}
-                  {d.statut === 'refuse' && (d.motifRefus ? `Motif : ${d.motifRefus}` : d.montant > 0 ? 'Votre demande n’a pas été retenue. Vous serez contacté pour le remboursement.' : 'Votre demande n’a pas été retenue.')}
-                </p>
-                <p className="mt-1 font-jura text-xs text-gris">
-                  {NOM_FORMULE[d.formule]} · {d.montant > 0 ? prix(d.montant) : NOM_OFFRE_GRATUITE} · envoyée le {dateCourte(d.date)}
-                  {d.modifieeLe && ` · modifiée le ${dateCourte(d.modifieeLe)}`}
-                </p>
+                {d.description && <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-texte/80 [overflow-wrap:anywhere]">{d.description}</p>}
+                {d.statut === 'refuse' && d.motifRefus && <p className="mt-1 text-xs text-[#ff6b72]">Motif : {d.motifRefus}</p>}
               </div>
             </div>
 
@@ -206,7 +204,7 @@ export function MesDemandes() {
 type Filtre = Statut | 'toutes' | 'epingles'
 const FILTRES: { id: Filtre; nom: string }[] = [
   { id: 'en_attente', nom: 'En attente' },
-  { id: 'publie', nom: 'Acceptées' },
+  { id: 'publie', nom: 'En ligne' },
   { id: 'epingles', nom: 'Épinglés' },
   { id: 'refuse', nom: 'Refusées' },
   { id: 'toutes', nom: 'Toutes' },
@@ -307,7 +305,7 @@ export function DemandesRecues() {
                         Épinglé
                       </span>
                     )}
-                    <BadgeStatut statut={d.statut} />
+                    <BadgeStatut d={d} />
                   </span>
                 </div>
                 {d.modifieeLe && d.statut === 'en_attente' && (
@@ -510,6 +508,8 @@ type Edition = {
   lien: string
   /** Nouveau média choisi (null = garder l'actuel). */
   fichier: { fichier: File; url: string; type: TypeMedia } | null
+  /** Cadrage de la nouvelle image (comme à la publication). */
+  cadrage?: Cadrage
 }
 
 /** Admin : modifier le titre, la description, le lien (publicité) et remplacer le média. */
@@ -533,6 +533,7 @@ function FormulaireModification({
   const [erreur, setErreur] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const pub = d.formule === 'publicite'
+  const format = pub ? 9 / 16 : 16 / 9
 
   // Libère l'aperçu du nouveau fichier quand le formulaire se ferme.
   const apercu = useRef<string | null>(null)
@@ -555,7 +556,7 @@ function FormulaireModification({
     }
     if (edition.fichier) URL.revokeObjectURL(edition.fichier.url)
     setErreur('')
-    onChange({ ...edition, fichier: { fichier: f, url, type } })
+    onChange({ ...edition, fichier: { fichier: f, url, type }, cadrage: CADRAGE_DEPART })
   }
 
   const enregistrer = async () => {
@@ -566,12 +567,16 @@ function FormulaireModification({
     setEnvoi(true)
     setErreur('')
     try {
+      // Nouvelle image : on envoie la partie choisie dans le cadre.
+      const nouveau = edition.fichier
+      const fichier =
+        nouveau?.type === 'image' ? await recadrer(nouveau.url, format, edition.cadrage ?? CADRAGE_DEPART, nouveau.fichier.name) : nouveau?.fichier
       const modification = {
         titre,
         description: edition.description,
         lien,
-        fichier: edition.fichier?.fichier,
-        typeMedia: edition.fichier?.type,
+        fichier,
+        typeMedia: nouveau?.type,
       }
       await (membre ? backend.modifierMaDemande(d.id, modification) : backend.modifierDemande(d.id, modification))
       onEnregistre()
@@ -643,7 +648,8 @@ function FormulaireModification({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-medium text-texte/85">{d.typeMedia === 'video' && !edition.fichier ? 'Vidéo' : 'Photo ou vidéo'}</span>
         <input
           ref={selecteur}
           type="file"
@@ -653,37 +659,47 @@ function FormulaireModification({
           className="sr-only"
           tabIndex={-1}
         />
-        {edition.fichier && (
-          <span className="block h-14 w-24 shrink-0 overflow-hidden rounded-md bg-black">
-            {edition.fichier.type === 'video' ? (
-              <video src={edition.fichier.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-            ) : (
-              <img src={edition.fichier.url} alt="" className="h-full w-full object-cover" />
-            )}
-          </span>
-        )}
-        <button type="button" onClick={() => selecteur.current?.click()} className={boutonSecondaire}>
-          {edition.fichier ? 'Choisir un autre fichier' : `Remplacer ${d.typeMedia === 'video' ? 'la vidéo' : "l'image"}`}
-        </button>
-        {edition.fichier ? (
-          <>
-            <span className="min-w-0 truncate font-jura text-[11px] text-gris">
-              {edition.fichier.fichier.name} · {poids(edition.fichier.fichier.size)}
+        {edition.fichier?.type === 'image' ? (
+          /* Nouvelle image : on la cadre, comme à la publication. */
+          <div className={pub ? 'w-full max-w-xs' : 'w-full max-w-md'}>
+            <Recadreur
+              src={edition.fichier.url}
+              format={format}
+              cadrage={edition.cadrage ?? CADRAGE_DEPART}
+              onChange={(c) => onChange({ ...edition, cadrage: c })}
+              onChanger={() => selecteur.current?.click()}
+            />
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className={`block shrink-0 overflow-hidden rounded-lg bg-black ${pub ? 'h-32 w-[72px]' : 'h-20 w-36'}`}>
+              {(edition.fichier?.type ?? d.typeMedia) === 'video' ? (
+                <video src={edition.fichier?.url ?? d.urlMedia} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+              ) : (
+                <img src={d.urlMedia} alt="" className="h-full w-full object-cover" />
+              )}
             </span>
             <button
               type="button"
-              onClick={() => {
-                URL.revokeObjectURL(edition.fichier!.url)
-                if (selecteur.current) selecteur.current.value = ''
-                onChange({ ...edition, fichier: null })
-              }}
-              className="text-[11px] text-gris underline underline-offset-2 hover:text-white"
+              onClick={() => selecteur.current?.click()}
+              className="h-9 rounded-lg border border-rouge/45 bg-rouge/15 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-rouge/30"
             >
-              Garder le média actuel
+              {edition.fichier ? 'Changer la vidéo' : 'Remplacer'}
             </button>
-          </>
-        ) : (
-          <span className="text-[11px] text-gris">Facultatif : sinon le média actuel est gardé.</span>
+          </div>
+        )}
+        {edition.fichier && (
+          <button
+            type="button"
+            onClick={() => {
+              URL.revokeObjectURL(edition.fichier!.url)
+              if (selecteur.current) selecteur.current.value = ''
+              onChange({ ...edition, fichier: null })
+            }}
+            className="self-start text-[11px] text-gris underline underline-offset-2 hover:text-white"
+          >
+            Garder {d.typeMedia === 'video' ? 'la vidéo actuelle' : 'l’image actuelle'}
+          </button>
         )}
       </div>
 

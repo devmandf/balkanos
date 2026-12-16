@@ -9,12 +9,14 @@ type Props = {
   onSucces?: () => void
   /** Phrase d'introduction (par exemple « pour envoyer votre contenu »). */
   intro?: string
+  /** Ouvre directement l'onglet « Créer un compte ». */
+  inscriptionDabord?: boolean
 }
 
 /** Connexion / création de compte : e-mail + mot de passe (+ pseudo à l'inscription). */
-export default function AuthPanel({ onSucces, intro }: Props) {
+export default function AuthPanel({ onSucces, intro, inscriptionDabord = false }: Props) {
   const id = useId()
-  const [inscription, setInscription] = useState(false)
+  const [inscription, setInscription] = useState(inscriptionDabord)
   const [email, setEmail] = useState('')
   const [motDePasse, setMotDePasse] = useState('')
   const [voirMdp, setVoirMdp] = useState(false)
@@ -78,7 +80,7 @@ export default function AuthPanel({ onSucces, intro }: Props) {
         {inscription && (
           <div>
             <label htmlFor={`${id}-pseudo`} className="mb-1 block text-xs font-medium text-texte/85">
-              Pseudo <span className="font-normal text-gris">(affiché avec vos commentaires)</span>
+              Pseudo
             </label>
             <input id={`${id}-pseudo`} className="champ" value={pseudo} maxLength={30} autoComplete="nickname" onChange={(e) => setPseudo(e.target.value)} />
           </div>
