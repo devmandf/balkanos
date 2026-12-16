@@ -11,6 +11,8 @@ import { ApercuAgrandi, Visuel } from './Apercus'
 import Conditions from './Conditions'
 import Recadreur, { CADRAGE_DEPART, recadrer, type Cadrage } from './Recadreur'
 import type { Brouillon } from './Contact'
+import Telephone, { PAYS_DEPART, numeroComplet, numeroValide } from './Telephone'
+import type { CountryCode } from 'libphonenumber-js'
 
 type Props = {
   brouillon: Brouillon
@@ -61,6 +63,9 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   const [survol, setSurvol] = useState(false)
   const [conditionsOuvertes, setConditionsOuvertes] = useState(false)
   const [connexionOuverte, setConnexionOuverte] = useState(false)
+  // Téléphone : pays choisi (indicatif automatique) et chiffres tapés, déjà mis en forme.
+  const [pays, setPays] = useState<CountryCode>(PAYS_DEPART)
+  const [saisieTel, setSaisieTel] = useState('')
   // Contenu vérifié, gardé le temps que la personne se connecte.
   const verifie = useRef<Brouillon>(brouillon)
 
@@ -137,7 +142,8 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
     }
     if (ecran === 3) {
       if (brouillon.nom.trim().length < 2) return 'Écrivez votre nom'
-      if (brouillon.telephone.replace(/\D/g, '').length < 8) return 'Écrivez votre numéro'
+      if (!saisieTel.trim()) return 'Écrivez votre numéro'
+      if (!numeroValide(pays, saisieTel)) return 'Ce numéro est incomplet'
     }
     return null
   }
@@ -330,16 +336,15 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
             value={brouillon.nom}
             onChange={(e) => modifier({ nom: e.target.value })}
           />
-          <input
-            className={champ}
-            type="tel"
-            inputMode="tel"
-            aria-label="Numéro"
-            placeholder="Numéro"
-            autoComplete="tel"
-            maxLength={20}
-            value={brouillon.telephone}
-            onChange={(e) => modifier({ telephone: e.target.value })}
+          <Telephone
+            champ={champ}
+            pays={pays}
+            saisie={saisieTel}
+            onChange={(p, s) => {
+              setPays(p)
+              setSaisieTel(s)
+              modifier({ telephone: numeroComplet(p, s) })
+            }}
           />
         </div>
       </>
