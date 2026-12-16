@@ -1,15 +1,15 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { LIMITES, PAIEMENT_ACTIF } from '../../config'
-import { FORMATS_ACCEPTES, verifierFichier } from '../../lib/fichiers'
 import { lienPropre } from '../../lib/outils'
 import { useSession } from '../../lib/session'
 import type { Formule } from '../../types'
 import { AuthModal } from '../compte/AuthPanel'
-import { IconeMedias, IconePlus, IconePub } from '../Icones'
+import { IconeMedias, IconePub } from '../Icones'
 import { ApercuAgrandi, Visuel } from './Apercus'
 import Conditions from './Conditions'
-import Recadreur, { CADRAGE_DEPART, recadrer, type Cadrage } from './Recadreur'
+import EditeurMedias, { finaliser, type ElementEditeur } from './EditeurMedias'
+import { FORMAT_CARTE, FORMAT_PUB } from './Recadreur'
 import type { Brouillon } from './Contact'
 import Telephone, { PAYS_DEPART, TROP_LONG, erreurNumero, numeroComplet } from './Telephone'
 import type { CountryCode } from 'libphonenumber-js'
@@ -40,10 +40,6 @@ const glisse = {
   transition: { duration: 0.24, ease: [0.2, 0.7, 0.2, 1] as const },
 }
 
-/** Proportions du cadre guide : carte de la page Medias (16:9) et publicité (verticale 9:16). */
-const FORMAT_CARTE = 16 / 9
-const FORMAT_PUB = 9 / 16
-
 const champ = 'champ h-14 min-h-0 rounded-xl px-4 text-[17px]'
 
 function Question({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
@@ -57,10 +53,8 @@ function Question({ children, compact = false }: { children: ReactNode; compact?
  */
 export default function ContactForm({ brouillon, onChange, onValider, envoi = false, erreurEnvoi = '' }: Props) {
   const { utilisateur } = useSession()
-  const selecteur = useRef<HTMLInputElement>(null)
   const [ecran, setEcran] = useState<Ecran>(0)
   const [erreur, setErreur] = useState('')
-  const [survol, setSurvol] = useState(false)
   const [conditionsOuvertes, setConditionsOuvertes] = useState(false)
   const [connexionOuverte, setConnexionOuverte] = useState(false)
   // Téléphone : pays choisi (indicatif automatique) et chiffres tapés, déjà mis en forme.
@@ -84,39 +78,17 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
 
   /* ------------------------------------------------------------- fichier */
 
-  // Photo d'origine (jamais envoyée telle quelle) : on la recadre dans le cadre guide.
-  const [source, setSource] = useState<{ fichier: File; url: string } | null>(null)
-  const [cadrage, setCadrage] = useState<Cadrage>(CADRAGE_DEPART)
+  // Médias choisis (photos d'origine + leur cadrage). Recadrés en passant à l'écran suivant.
+  const [elements, setElements] = useState<ElementEditeur[]>([])
   const [recadrage, setRecadrage] = useState(false)
-  const urlSource = useRef<string | null>(null)
-  urlSource.current = source?.url ?? null
-  useEffect(() => () => void (urlSource.current && URL.revokeObjectURL(urlSource.current)), [])
 
-  const choisirFichier = async (fichier: File | undefined) => {
-    if (!fichier) return
-    const url = URL.createObjectURL(fichier)
-    const { type, erreur: refus } = await verifierFichier(fichier, url)
-    if (refus || !type) {
-      URL.revokeObjectURL(url)
-      setErreur(refus ?? 'Ce fichier ne convient pas.')
-      return
-    }
-    if (brouillon.apercu && brouillon.apercu !== source?.url) URL.revokeObjectURL(brouillon.apercu)
-    if (source) URL.revokeObjectURL(source.url)
-    if (selecteur.current) selecteur.current.value = ''
-    setSource(type === 'image' ? { fichier, url } : null)
-    setCadrage(CADRAGE_DEPART)
-    modifier({ fichier, apercu: url, typeMedia: type })
-  }
-
-  /** Remplace la photo par sa version recadrée (ce qui est dans le cadre). */
+  /** Applique les recadrages et range les médias dans le brouillon (le 1er = couverture). */
   const appliquerCadrage = async () => {
-    if (!source || brouillon.typeMedia !== 'image') return true
     setRecadrage(true)
     try {
-      const fichier = await recadrer(source.url, pub ? FORMAT_PUB : FORMAT_CARTE, cadrage, source.fichier.name)
-      if (brouillon.apercu && brouillon.apercu !== source.url) URL.revokeObjectURL(brouillon.apercu)
-      onChange({ ...brouillon, fichier, apercu: URL.createObjectURL(fichier) })
+      const medias = await finaliser(elements, pub ? FORMAT_PUB : FORMAT_CARTE)
+      const [premier] = medias
+      onChange({ ...brouillon, medias, fichier: premier?.fichier ?? null, apercu: premier?.url ?? null, typeMedia: premier?.type ?? null })
       return true
     } catch {
       setErreur('Cette photo ne peut pas être recadrée. Essayez-en une autre.')
@@ -125,18 +97,11 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
       setRecadrage(false)
     }
   }
-
-  const depot = (e: DragEvent<HTMLButtonElement>) => {
-    e.preventDefault()
-    setSurvol(false)
-    void choisirFichier(e.dataTransfer.files[0])
-  }
-
   /* -------------------------------------------------------- vérification */
 
   /** Ce qui manque sur l'écran affiché (message court), ou null si tout va bien. */
   const manque = (): string | null => {
-    if (ecran === 1 && !brouillon.fichier) return pub ? 'Ajoutez votre visuel' : 'Ajoutez une photo ou une vidéo'
+    if (ecran === 1 && !elements.length) return pub ? 'Ajoutez votre visuel' : 'Ajoutez une photo ou une vidéo'
     if (ecran === 2) {
       if (brouillon.titre.trim().length < 3) return 'Écrivez un titre'
       if (pub && brouillon.lien.trim() && !lienPropre(brouillon.lien)) return 'Ce lien ne fonctionne pas'
@@ -171,7 +136,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
 
   /* -------------------------------------------------------------- écrans */
 
-  const contenu = { src: brouillon.apercu, type: brouillon.typeMedia, titre: brouillon.titre, description: brouillon.description }
+  const contenu = { src: brouillon.apercu, type: brouillon.typeMedia, titre: brouillon.titre, description: brouillon.description, medias: brouillon.medias }
 
   /** Une publicité : visuel vertical, comme dans l'espace publicitaire. */
   const affichePub = (
@@ -189,7 +154,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
         <div role="radiogroup" aria-label="Que voulez-vous publier ?" className="flex flex-col gap-3">
           {CHOIX.map(({ id, nom, Icone }) => {
             // Le cadre rouge n'apparaît qu'une fois un choix fait (au retour sur cet écran).
-            const choisi = brouillon.formule === id && Boolean(brouillon.fichier)
+            const choisi = brouillon.formule === id && elements.length > 0
             return (
               <button
                 key={id}
@@ -199,6 +164,8 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
                 data-spark
                 onClick={() => {
                   onChange({ ...brouillon, formule: id })
+                  // Une publicité n'a qu'un visuel : on garde le premier.
+                  if (id === 'publicite' && elements.length > 1) setElements(elements.slice(0, 1))
                   aller(1)
                 }}
                 className={`group flex h-[72px] items-center gap-4 rounded-2xl border px-4 text-left text-[18px] font-medium transition-colors duration-200 ${
@@ -220,58 +187,17 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   if (ecran === 1) {
     corps = (
       <>
-        <Question compact>{pub ? 'Ajoutez votre visuel' : 'Ajoutez votre photo ou vidéo'}</Question>
-        <input
-          ref={selecteur}
-          type="file"
-          accept={FORMATS_ACCEPTES}
-          onChange={(e) => void choisirFichier(e.target.files?.[0])}
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden
+        <Question compact>{pub ? 'Ajoutez votre visuel' : 'Ajoutez vos photos ou une vidéo'}</Question>
+        <EditeurMedias
+          elements={elements}
+          onChange={setElements}
+          format={pub ? FORMAT_PUB : FORMAT_CARTE}
+          unSeul={pub}
+          onErreur={setErreur}
         />
-        {source && brouillon.typeMedia === 'image' ? (
-          <>
-            <Recadreur
-              src={source.url}
-              format={pub ? FORMAT_PUB : FORMAT_CARTE}
-              cadrage={cadrage}
-              onChange={setCadrage}
-              onChanger={() => selecteur.current?.click()}
-            />
-          </>
-        ) : (
-        <button
-          type="button"
-          onClick={() => selecteur.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault()
-            setSurvol(true)
-          }}
-          onDragLeave={() => setSurvol(false)}
-          onDrop={depot}
-          className={`relative flex w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border-[1.5px] border-dashed text-[18px] text-gris transition-colors duration-200 ${
-            brouillon.apercu ? 'aspect-video border-transparent' : 'h-56'
-          } ${survol ? 'border-white/60 bg-white/[0.07]' : erreur ? 'border-rouge/70 bg-white/[0.02]' : 'border-white/20 bg-white/[0.025] hover:border-white/35'}`}
-        >
-          {brouillon.apercu ? (
-            <>
-              <Visuel src={brouillon.apercu} type={brouillon.typeMedia} ajuste="object-contain" />
-              <span className="absolute bottom-3 right-3 rounded-lg bg-black/70 px-3 py-1.5 text-[14px] font-medium text-white backdrop-blur-sm">Changer</span>
-            </>
-          ) : (
-            <>
-              <IconePlus taille={46} className="text-white/70" />
-              <span className="fit:hidden">Toucher ici</span>
-              <span className="hidden fit:inline">Cliquer ici</span>
-            </>
-          )}
-        </button>
-        )}
       </>
     )
   }
-
   if (ecran === 2) {
     const etiquette = 'mb-1.5 block text-[15px] font-medium text-texte/85'
     corps = (

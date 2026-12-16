@@ -2,11 +2,14 @@ import { motion } from 'motion/react'
 import { datePublication } from '../lib/outils'
 import type { Media } from '../types'
 import Commentaires from './Commentaires'
+import Galerie from './Galerie'
 import MediaPlayer from './MediaPlayer'
 import { TRANSITION_CARTE } from './NewsCard'
 
 /** Carte agrandie dans la zone centrale : média + titre + description + commentaires. */
 export default function MediaDetail({ media, onFermer }: { media: Media; onFermer: () => void }) {
+  const elements = [{ type: media.type, src: media.src }, ...(media.galerie ?? [])]
+
   return (
     <motion.div
       layoutId={`carte-${media.id}`}
@@ -23,12 +26,21 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
         transition={{ delay: 0.14, duration: 0.25 }}
         className="flex h-full w-full flex-col lg:flex-row"
       >
-        <MediaPlayer
-          type={media.type}
-          src={media.src}
-          poster={media.poster}
-          titre={media.titre}
-          onFermer={onFermer}
+        {/* Couverture + autres médias : on les fait défiler. */}
+        <Galerie
+          nombre={elements.length}
+          clavier={(i) => elements[i].type !== 'video'}
+          rendu={(i) => (
+            <MediaPlayer
+              key={i}
+              type={elements[i].type}
+              src={elements[i].src}
+              poster={i === 0 ? media.poster : undefined}
+              titre={media.titre}
+              onFermer={onFermer}
+              className="h-full w-full"
+            />
+          )}
           className="aspect-video max-h-[42dvh] w-full shrink-0 lg:aspect-auto lg:h-full lg:max-h-none lg:w-auto lg:min-w-0 lg:flex-1"
         />
 

@@ -15,8 +15,10 @@ import {
   PREFERENCES_DEFAUT,
   type Commentaire,
   type Demande,
+  type ElementMedia,
   type Formule,
   type Media,
+  type MediaEdite,
   type Preferences,
   type PubPubliee,
   type Role,
@@ -95,10 +97,11 @@ type LigneDemande = {
   date_publication: string | null
   epingle: boolean | null
   modifiee_le: string | null
+  galerie: ElementMedia[] | null
 }
 
 const COLONNES_DEMANDE =
-  'id, user_id, formule, nom, telephone, email, titre, description, lien, url_media, type_media, montant, operateur, ref_transaction, statut, motif_refus, date, date_publication, epingle, modifiee_le'
+  'id, user_id, formule, nom, telephone, email, titre, description, lien, url_media, type_media, montant, operateur, ref_transaction, statut, motif_refus, date, date_publication, epingle, modifiee_le, galerie'
 
 function versDemande(l: LigneDemande): Demande {
   return {
@@ -122,6 +125,7 @@ function versDemande(l: LigneDemande): Demande {
     datePublication: l.date_publication,
     epingle: Boolean(l.epingle),
     modifieeLe: l.modifiee_le ?? null,
+    galerie: Array.isArray(l.galerie) ? l.galerie : [],
   }
 }
 
@@ -137,6 +141,7 @@ type LignePubliee = {
   temporaire: boolean
   date_publication: string
   epingle: boolean | null
+  galerie: ElementMedia[] | null
 }
 
 type LigneCommentaire = { id: string; media_id: string; user_id: string; pseudo: string; texte: string; date: string }
@@ -155,7 +160,7 @@ async function deposer(sb: SupabaseClient, fichier: File, type: TypeMedia): Prom
   const { error } = await sb.storage.from(SEAU).upload(chemin, fichier, { contentType: fichier.type, cacheControl: '3600', upsert: false })
   if (error) {
     if (/row-level security|policy/i.test(error.message)) {
-      throw new Error("Limite d'envois atteinte pour aujourd'hui (10 fichiers par 24 h). Réessayez demain.")
+      throw new Error("Limite d'envois atteinte pour aujourd'hui (30 fichiers par 24 h). Réessayez demain.")
     }
     echec("L'envoi du fichier")
   }
@@ -167,6 +172,7 @@ function refusDeLaBase(message: string): string | null {
   if (message.includes('Trop de demandes')) return 'Vous avez déjà 5 demandes en attente. Attendez leur traitement avant d’en envoyer une autre.'
   if (message.includes('Trop de commentaires')) return 'Doucement : 5 commentaires par minute au maximum.'
   if (message.includes('Pseudo réservé')) return 'Ce pseudo est réservé. Choisissez-en un autre.'
+  if (message.includes('soumissions_galerie')) return 'Une publication peut avoir 5 photos et 1 vidéo au maximum.'
   if (message.includes('Trop d epingles')) return 'Déjà 8 médias épinglés. Détachez-en un avant d’en épingler un autre.'
   return null
 }
@@ -175,6 +181,43 @@ function cheminDepuisUrl(url: string): string | null {
   const repere = `/object/public/${SEAU}/`
   const i = url.indexOf(repere)
   return i === -1 ? null : decodeURIComponent(url.slice(i + repere.length))
+}
+
+/** Envoie les nouveaux fichiers (ceux qui ont `fichier`) et garde les autres tels quels. Tout ou rien. */
+async function televerser(sb: SupabaseClient, medias: MediaEdite[]): Promise<{ liste: ElementMedia[]; envoyes: string[] }> {
+  const liste: ElementMedia[] = []
+  const envoyes: string[] = []
+  try {
+    for (const m of medias) {
+      if (m.fichier) {
+        const url = await deposer(sb, m.fichier, m.type)
+        const chemin = cheminDepuisUrl(url)
+        if (chemin) envoyes.push(chemin)
+        liste.push({ url, type: m.type })
+      } else {
+        liste.push({ url: m.url, type: m.type })
+      }
+    }
+  } catch (e) {
+    if (envoyes.length) await sb.storage.from(SEAU).remove(envoyes)
+    throw e
+  }
+  return { liste, envoyes }
+}
+
+/** Toutes les adresses de médias d'une demande (couverture + galerie). */
+async function adressesDe(sb: SupabaseClient, id: string): Promise<string[]> {
+  const { data } = await sb.from('soumissions').select('url_media, galerie').eq('id', id).maybeSingle()
+  if (!data) return []
+  const l = data as { url_media: string; galerie: ElementMedia[] | null }
+  return [l.url_media, ...(l.galerie ?? []).map((e) => e.url)]
+}
+
+/** Efface du stockage les fichiers qui ne servent plus (présents avant, absents après). */
+async function effacerFichiers(sb: SupabaseClient, avant: string[], apres: string[]) {
+  const gardes = new Set(apres)
+  const chemins = avant.filter((u) => !gardes.has(u)).map(cheminDepuisUrl).filter((c): c is string => Boolean(c))
+  if (chemins.length) await sb.storage.from(SEAU).remove(chemins)
 }
 
 /* ---------------------------------------------------------------- backend */
@@ -247,7 +290,9 @@ export function creerBackendSupabase(): Backend {
 
     async creerDemande(n) {
       const sb = await client()
-      const url = await deposer(sb, n.fichier, n.typeMedia)
+      const { liste, envoyes } = await televerser(sb, n.medias)
+      const [couverture, ...galerie] = liste
+      if (!couverture) throw new Error('Ajoutez une photo ou une vidéo.')
       // user_id est rempli automatiquement par la base (auth.uid()).
       const { error } = await sb.from('soumissions').insert({
         formule: n.formule,
@@ -257,13 +302,17 @@ export function creerBackendSupabase(): Backend {
         titre: n.titre,
         description: n.description,
         lien: n.lien || null,
-        url_media: url,
-        type_media: n.typeMedia,
+        url_media: couverture.url,
+        type_media: couverture.type,
+        galerie,
         montant: n.montant,
         operateur: n.operateur,
         ref_transaction: n.refTransaction,
       })
-      if (error) throw new Error(refusDeLaBase(error.message) ?? "L'enregistrement de votre demande a échoué. Vérifiez votre connexion puis réessayez.")
+      if (error) {
+        if (envoyes.length) await sb.storage.from(SEAU).remove(envoyes)
+        throw new Error(refusDeLaBase(error.message) ?? "L'enregistrement de votre demande a échoué. Vérifiez votre connexion puis réessayez.")
+      }
     },
 
     async mesDemandes() {
@@ -299,11 +348,10 @@ export function creerBackendSupabase(): Backend {
 
     async supprimerDemande(id) {
       const sb = await client()
-      const { data } = await sb.from('soumissions').select('url_media').eq('id', id).maybeSingle()
-      const chemin = data ? cheminDepuisUrl((data as { url_media: string }).url_media) : null
+      const avant = await adressesDe(sb, id)
       const { error } = await sb.from('soumissions').delete().eq('id', id)
       if (error) echec('La suppression')
-      if (chemin) await sb.storage.from(SEAU).remove([chemin])
+      await effacerFichiers(sb, avant, [])
       await sb.from('commentaires').delete().eq('media_id', `pub-${id}`)
     },
 
@@ -314,63 +362,70 @@ export function creerBackendSupabase(): Backend {
         description: m.description.trim(),
         lien: m.lien.trim() || null,
       }
-      // Nouveau média : on l'envoie d'abord, on ne supprime l'ancien qu'une fois la demande mise à jour.
-      let ancien: string | null = null
-      let nouveau: string | null = null
-      if (m.fichier && m.typeMedia) {
-        const { data } = await sb.from('soumissions').select('url_media').eq('id', id).maybeSingle()
-        ancien = data ? cheminDepuisUrl((data as { url_media: string }).url_media) : null
-        const url = await deposer(sb, m.fichier, m.typeMedia)
-        nouveau = cheminDepuisUrl(url)
-        modifs.url_media = url
-        modifs.type_media = m.typeMedia
+      // Nouveaux médias : envoyés d'abord ; les anciens ne sont effacés qu'une fois la demande mise à jour.
+      const avant = m.medias ? await adressesDe(sb, id) : []
+      let envoyes: string[] = []
+      let apres: string[] = []
+      if (m.medias) {
+        const t = await televerser(sb, m.medias)
+        envoyes = t.envoyes
+        const [couverture, ...galerie] = t.liste
+        if (!couverture) throw new Error('Gardez au moins une photo ou une vidéo.')
+        modifs.url_media = couverture.url
+        modifs.type_media = couverture.type
+        modifs.galerie = galerie
+        apres = t.liste.map((e) => e.url)
       }
       const { data, error } = await sb.from('soumissions').update(modifs).eq('id', id).select('id')
       if (error || !data?.length) {
-        if (nouveau) await sb.storage.from(SEAU).remove([nouveau])
+        if (envoyes.length) await sb.storage.from(SEAU).remove(envoyes)
+        if (error && refusDeLaBase(error.message)) throw new Error(refusDeLaBase(error.message)!)
         echec('La modification')
       }
-      if (ancien && ancien !== nouveau) await sb.storage.from(SEAU).remove([ancien])
+      if (m.medias) await effacerFichiers(sb, avant, apres)
     },
 
     async modifierMaDemande(id, m) {
       const sb = await client()
-      // Nouveau média : on l'envoie d'abord, on n'efface l'ancien qu'une fois la demande mise à jour.
-      let ancien: string | null = null
-      let nouveau: string | null = null
-      let url: string | null = null
-      if (m.fichier && m.typeMedia) {
-        const { data } = await sb.from('soumissions').select('url_media').eq('id', id).maybeSingle()
-        ancien = data ? cheminDepuisUrl((data as { url_media: string }).url_media) : null
-        url = await deposer(sb, m.fichier, m.typeMedia)
-        nouveau = cheminDepuisUrl(url)
+      const avant = m.medias ? await adressesDe(sb, id) : []
+      let envoyes: string[] = []
+      let liste: ElementMedia[] | null = null
+      if (m.medias) {
+        const t = await televerser(sb, m.medias)
+        envoyes = t.envoyes
+        liste = t.liste
+        if (!liste.length) throw new Error('Gardez au moins une photo ou une vidéo.')
       }
       const { error } = await sb.rpc('modifier_ma_demande', {
         p_id: id,
         p_titre: m.titre.trim(),
         p_description: m.description.trim(),
         p_lien: m.lien.trim(),
-        p_url_media: url,
-        p_type_media: url ? m.typeMedia : null,
+        p_url_media: liste ? liste[0].url : null,
+        p_type_media: liste ? liste[0].type : null,
+        p_galerie: liste ? liste.slice(1) : null,
       })
       if (error) {
-        if (nouveau) await sb.storage.from(SEAU).remove([nouveau])
+        if (envoyes.length) await sb.storage.from(SEAU).remove(envoyes)
+        if (refusDeLaBase(error.message)) throw new Error(refusDeLaBase(error.message)!)
         echec('La modification')
       }
-      if (ancien && ancien !== nouveau) await sb.storage.from(SEAU).remove([ancien])
+      if (liste) await effacerFichiers(sb, avant, liste.map((e) => e.url))
     },
 
     async supprimerMaDemande(id) {
       const sb = await client()
       const { data, error } = await sb.rpc('supprimer_ma_demande', { p_id: id })
       if (error) echec('La suppression')
-      const chemin = typeof data === 'string' ? cheminDepuisUrl(data) : null
-      if (chemin) await sb.storage.from(SEAU).remove([chemin])
+      const urls = Array.isArray(data) ? (data as string[]) : typeof data === 'string' ? [data] : []
+      await effacerFichiers(sb, urls, [])
     },
 
     async publierDirect(p) {
       const sb = await client()
-      const url = await deposer(sb, p.fichier, p.typeMedia)
+      const { liste, envoyes } = await televerser(sb, p.medias)
+      const [couverture, ...galerie] = liste
+      if (!couverture) throw new Error('Ajoutez une photo ou une vidéo.')
       const { error } = await sb.from('soumissions').insert({
         formule: p.formule,
         nom: NOM_SITE,
@@ -378,14 +433,17 @@ export function creerBackendSupabase(): Backend {
         titre: p.titre,
         description: p.description,
         lien: p.lien || null,
-        url_media: url,
-        type_media: p.typeMedia,
+        url_media: couverture.url,
+        type_media: couverture.type,
+        galerie,
         montant: 0,
         statut: 'publie',
       })
-      if (error) echec('La publication')
+      if (error) {
+        if (envoyes.length) await sb.storage.from(SEAU).remove(envoyes)
+        throw new Error(refusDeLaBase(error.message) ?? 'La publication a échoué. Vérifiez votre connexion puis réessayez.')
+      }
     },
-
     async epingler(id, oui) {
       const sb = await client()
       const { data, error } = await sb.from('soumissions').update({ epingle: oui }).eq('id', id).select('id')
@@ -403,7 +461,7 @@ export function creerBackendSupabase(): Backend {
       const sb = await client()
       const { data, error } = await sb
         .from('contenus_publies')
-        .select('id, formule, titre, description, lien, url_media, type_media, temporaire, date_publication, epingle')
+        .select('id, formule, titre, description, lien, url_media, type_media, temporaire, date_publication, epingle, galerie')
         .order('date_publication', { ascending: false })
         .limit(300)
       if (error || !data) return { medias: [], pub: null }
@@ -425,6 +483,7 @@ export function creerBackendSupabase(): Backend {
             src: l.url_media,
             texte: l.description,
             epingle: Boolean(l.epingle),
+            galerie: (Array.isArray(l.galerie) ? l.galerie : []).map((e) => ({ type: e.type, src: e.url })),
           })
         }
       }

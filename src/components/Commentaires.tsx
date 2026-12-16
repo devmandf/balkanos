@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
+import MaintenirPourConfirmer from './MaintenirPourConfirmer'
 import { LIMITES } from '../config'
 import { backend } from '../lib/backend'
 import { ilYA } from '../lib/outils'
@@ -75,14 +76,13 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
               <span className="truncate font-semibold text-white">{c.pseudo}</span>
               <span className="shrink-0 font-jura text-gris">{ilYA(c.date)}</span>
               {peutSupprimer(c) && (
-                <button
-                  type="button"
-                  onClick={() => void supprimer(c)}
-                  aria-label={`Supprimer le commentaire de ${c.pseudo}`}
-                  className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center self-center rounded text-gris opacity-60 transition-[color,opacity] hover:text-white hover:opacity-100"
+                <MaintenirPourConfirmer
+                  onConfirme={() => void supprimer(c)}
+                  etiquette={`Supprimer le commentaire de ${c.pseudo}`}
+                  className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center self-center rounded-full text-gris opacity-60 transition-[color,opacity] hover:text-white hover:opacity-100 active:opacity-100"
                 >
                   <IconeCorbeille taille={13} />
-                </button>
+                </MaintenirPourConfirmer>
               )}
             </p>
             <p className="mt-0.5 text-[13px] leading-snug text-texte/90 [overflow-wrap:anywhere]">{c.texte}</p>

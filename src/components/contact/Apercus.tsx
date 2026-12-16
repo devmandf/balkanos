@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { TEXTES } from '../../config'
 import { datePublication } from '../../lib/outils'
 import type { TypeMedia } from '../../types'
+import Galerie from '../Galerie'
 import { IconeTeleverser } from '../Icones'
 
 /* Aperçus EN TAILLE RÉELLE de ce que la personne est en train de préparer.
@@ -89,12 +90,20 @@ export function ApercuCarte({ src, type, titre }: Contenu) {
 }
 
 /** La carte une fois ouverte : média en grand, titre complet, description. */
-export function ApercuAgrandi({ src, type, titre, description }: Contenu) {
+export function ApercuAgrandi({ src, type, titre, description, medias }: Contenu & { medias?: { url: string; type: TypeMedia }[] }) {
+  const liste = medias?.length ? medias : [{ url: src ?? '', type: type ?? 'image' }]
   return (
     <div className="surface overflow-hidden rounded-xl">
-      <span className="block aspect-video w-full overflow-hidden bg-black">
-        <Visuel src={src} type={type} ajuste="object-contain" icone={48} />
-      </span>
+      {/* Comme sur le site : on fait défiler les photos. */}
+      <Galerie
+        nombre={liste.length}
+        rendu={(i) => (
+          <span className="block h-full w-full">
+            <Visuel src={liste[i].url || null} type={liste[i].url ? liste[i].type : null} ajuste="object-contain" icone={48} />
+          </span>
+        )}
+        className="aspect-video w-full"
+      />
       <div className="border-t border-trait px-4 py-3.5">
         <p className="text-[19px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{titre.trim()}</p>
         {description?.trim() && <p className="mt-1.5 text-[13px] leading-relaxed text-texte/75 [overflow-wrap:anywhere]">{description.trim()}</p>}

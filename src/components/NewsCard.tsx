@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import type { Media } from '../types'
 import { asset } from '../lib/outils'
 import { suivreSouris } from './bits/spotlight'
-import { IconeLecture } from './Icones'
+import { IconeLecture, IconeMedias } from './Icones'
 
 type Props = {
   media: Media
@@ -67,6 +67,14 @@ export default function NewsCard({ media, index, delaiBase = 0, onOuvrir, limite
               }
             />
           ),
+        )}
+
+        {/* Plusieurs médias : leur nombre, en haut à droite. */}
+        {(media.galerie?.length ?? 0) > 0 && (
+          <span className="absolute right-2 top-2 flex h-6 items-center gap-1 rounded-full border border-white/15 bg-[rgba(10,10,12,0.6)] px-2 font-jura text-[11px] font-bold text-white backdrop-blur-sm">
+            <IconeMedias taille={12} />
+            {1 + media.galerie!.length}
+          </span>
         )}
 
         {estVideo && (

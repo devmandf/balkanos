@@ -11,7 +11,10 @@ import {
   PREFERENCES_DEFAUT,
   type Commentaire,
   type Demande,
+  type ElementMedia,
   type Media,
+  type MediaEdite,
+  type ModificationDemande,
   type Preferences,
   type PubPubliee,
   type Role,
@@ -83,7 +86,82 @@ async function adresse(cle: string): Promise<string> {
 }
 
 async function avecAdresse(d: Demande): Promise<Demande> {
-  return { ...d, urlMedia: await adresse(d.urlMedia) }
+  return {
+    ...d,
+    urlMedia: await adresse(d.urlMedia),
+    galerie: await Promise.all((d.galerie ?? []).map(async (e) => ({ url: await adresse(e.url), type: e.type }))),
+  }
+}
+
+/** Retrouve la clé IndexedDB d'une adresse locale (blob:) affichée, sinon la valeur telle quelle. */
+function cleDe(url: string): string {
+  for (const [cle, u] of adresses) if (u === url) return cle
+  return url
+}
+
+/** Range les nouveaux fichiers dans IndexedDB ; les médias déjà rangés gardent leur clé. */
+async function ranger(medias: MediaEdite[]): Promise<ElementMedia[]> {
+  const liste: ElementMedia[] = []
+  for (const m of medias) {
+    if (m.fichier) {
+      const cle = identifiant()
+      await operation('readwrite', (mg) => mg.put(m.fichier!, cle))
+      liste.push({ url: cle, type: m.type })
+    } else {
+      liste.push({ url: cleDe(m.url), type: m.type })
+    }
+  }
+  return liste
+}
+
+async function effacer(cles: string[]) {
+  for (const cle of cles) {
+    await operation('readwrite', (m) => m.delete(cle))
+    const url = adresses.get(cle)
+    if (url) URL.revokeObjectURL(url)
+    adresses.delete(cle)
+  }
+}
+
+const clesDe = (d: Demande) => [d.urlMedia, ...(d.galerie ?? []).map((e) => e.url)]
+
+/** Modifie une demande (proprietaire = null : l'admin). Comme en vrai, un membre la renvoie en vérification. */
+async function modifier(id: string, m: ModificationDemande, proprietaire: string | null) {
+  const avant = lire().demandes.find((x) => x.id === id && (!proprietaire || x.userId === proprietaire))
+  if (!avant) throw new Error('Demande introuvable.')
+  const liste = m.medias ? await ranger(m.medias) : null
+  if (liste && !liste.length) throw new Error('Gardez au moins une photo ou une vidéo.')
+  const etat = lire()
+  const d = etat.demandes.find((x) => x.id === id)
+  if (!d) throw new Error('Demande introuvable.')
+  const anciennes = clesDe(d)
+  d.titre = m.titre.trim()
+  d.description = m.description.trim()
+  d.lien = d.formule === 'publicite' ? m.lien.trim() : ''
+  if (liste) {
+    d.urlMedia = liste[0].url
+    d.typeMedia = liste[0].type
+    d.galerie = liste.slice(1)
+  }
+  if (proprietaire) {
+    d.statut = 'en_attente'
+    d.motifRefus = ''
+    d.epingle = false
+    d.datePublication = null
+    d.modifieeLe = new Date().toISOString()
+  }
+  ecrire(etat)
+  if (liste) await effacer(anciennes.filter((c) => !clesDe(d).includes(c)))
+}
+
+async function supprimer(id: string, proprietaire: string | null) {
+  const etat = lire()
+  const d = etat.demandes.find((x) => x.id === id && (!proprietaire || x.userId === proprietaire))
+  if (!d) throw new Error('Demande introuvable.')
+  etat.demandes = etat.demandes.filter((x) => x.id !== id)
+  etat.commentaires = etat.commentaires.filter((c) => c.mediaId !== `pub-${id}`)
+  ecrire(etat)
+  await effacer(clesDe(d))
 }
 
 /* ------------------------------------------------------------- comptes */
@@ -198,8 +276,8 @@ export function creerBackendLocal(): Backend {
 
     async creerDemande(n) {
       const moi = exigerCompte()
-      const cle = identifiant()
-      await operation('readwrite', (m) => m.put(n.fichier, cle))
+      const [couverture, ...galerie] = await ranger(n.medias)
+      if (!couverture) throw new Error('Ajoutez une photo ou une vidéo.')
       const etat = lire()
       etat.demandes.push({
         id: identifiant(),
@@ -211,8 +289,9 @@ export function creerBackendLocal(): Backend {
         titre: n.titre,
         description: n.description,
         lien: n.lien,
-        urlMedia: cle,
-        typeMedia: n.typeMedia,
+        urlMedia: couverture.url,
+        typeMedia: couverture.type,
+        galerie,
         montant: n.montant,
         operateur: n.operateur,
         refTransaction: n.refTransaction,
@@ -262,48 +341,28 @@ export function creerBackendLocal(): Backend {
 
     async supprimerDemande(id) {
       exigerAdmin()
-      const etat = lire()
-      const d = etat.demandes.find((x) => x.id === id)
-      if (!d) return
-      await operation('readwrite', (m) => m.delete(d.urlMedia))
-      const url = adresses.get(d.urlMedia)
-      if (url) URL.revokeObjectURL(url)
-      adresses.delete(d.urlMedia)
-      etat.demandes = etat.demandes.filter((x) => x.id !== id)
-      etat.commentaires = etat.commentaires.filter((c) => c.mediaId !== `pub-${id}`)
-      ecrire(etat)
+      await supprimer(id, null)
     },
 
     async modifierDemande(id, m) {
       exigerAdmin()
-      const avant = lire().demandes.find((x) => x.id === id)
-      if (!avant) throw new Error('Demande introuvable.')
-      let nouvelleCle: string | null = null
-      if (m.fichier && m.typeMedia) {
-        nouvelleCle = identifiant()
-        await operation('readwrite', (mg) => mg.put(m.fichier!, nouvelleCle!))
-        await operation('readwrite', (mg) => mg.delete(avant.urlMedia))
-        const url = adresses.get(avant.urlMedia)
-        if (url) URL.revokeObjectURL(url)
-        adresses.delete(avant.urlMedia)
-      }
-      const etat = lire()
-      const d = etat.demandes.find((x) => x.id === id)
-      if (!d) throw new Error('Demande introuvable.')
-      d.titre = m.titre.trim()
-      d.description = m.description.trim()
-      d.lien = d.formule === 'publicite' ? m.lien.trim() : ''
-      if (nouvelleCle && m.typeMedia) {
-        d.urlMedia = nouvelleCle
-        d.typeMedia = m.typeMedia
-      }
-      ecrire(etat)
+      await modifier(id, m, null)
+    },
+
+    async modifierMaDemande(id, m) {
+      const moi = exigerCompte()
+      await modifier(id, m, moi.id)
+    },
+
+    async supprimerMaDemande(id) {
+      const moi = exigerCompte()
+      await supprimer(id, moi.id)
     },
 
     async publierDirect(p) {
       const moi = exigerAdmin()
-      const cle = identifiant()
-      await operation('readwrite', (m) => m.put(p.fichier, cle))
+      const [couverture, ...galerie] = await ranger(p.medias)
+      if (!couverture) throw new Error('Ajoutez une photo ou une vidéo.')
       const maintenant = new Date().toISOString()
       const etat = lire()
       etat.demandes.push({
@@ -316,8 +375,9 @@ export function creerBackendLocal(): Backend {
         titre: p.titre,
         description: p.description,
         lien: p.lien,
-        urlMedia: cle,
-        typeMedia: p.typeMedia,
+        urlMedia: couverture.url,
+        typeMedia: couverture.type,
+        galerie,
         montant: 0,
         operateur: '',
         refTransaction: '',
@@ -330,53 +390,6 @@ export function creerBackendLocal(): Backend {
       })
       ecrire(etat)
     },
-
-    async modifierMaDemande(id, m) {
-      const moi = exigerCompte()
-      const avant = lire().demandes.find((x) => x.id === id && x.userId === moi.id)
-      if (!avant) throw new Error('Demande introuvable.')
-      let nouvelleCle: string | null = null
-      if (m.fichier && m.typeMedia) {
-        nouvelleCle = identifiant()
-        await operation('readwrite', (mg) => mg.put(m.fichier!, nouvelleCle!))
-        await operation('readwrite', (mg) => mg.delete(avant.urlMedia))
-        const url = adresses.get(avant.urlMedia)
-        if (url) URL.revokeObjectURL(url)
-        adresses.delete(avant.urlMedia)
-      }
-      const etat = lire()
-      const d = etat.demandes.find((x) => x.id === id && x.userId === moi.id)
-      if (!d) throw new Error('Demande introuvable.')
-      d.titre = m.titre.trim()
-      d.description = m.description.trim()
-      d.lien = d.formule === 'publicite' ? m.lien.trim() : ''
-      if (nouvelleCle && m.typeMedia) {
-        d.urlMedia = nouvelleCle
-        d.typeMedia = m.typeMedia
-      }
-      // Comme en vrai : la demande repasse en vérification.
-      d.statut = 'en_attente'
-      d.motifRefus = ''
-      d.epingle = false
-      d.datePublication = null
-      d.modifieeLe = new Date().toISOString()
-      ecrire(etat)
-    },
-
-    async supprimerMaDemande(id) {
-      const moi = exigerCompte()
-      const etat = lire()
-      const d = etat.demandes.find((x) => x.id === id && x.userId === moi.id)
-      if (!d) throw new Error('Demande introuvable.')
-      await operation('readwrite', (m) => m.delete(d.urlMedia))
-      const url = adresses.get(d.urlMedia)
-      if (url) URL.revokeObjectURL(url)
-      adresses.delete(d.urlMedia)
-      etat.demandes = etat.demandes.filter((x) => x.id !== id)
-      etat.commentaires = etat.commentaires.filter((c) => c.mediaId !== `pub-${id}`)
-      ecrire(etat)
-    },
-
     async telechargerMedia(d) {
       const origine = lire().demandes.find((x) => x.id === d.id)
       if (!origine) throw new Error('Demande introuvable.')
@@ -408,6 +421,7 @@ export function creerBackendLocal(): Backend {
             src: await adresse(d.urlMedia),
             texte: d.description,
             epingle: Boolean(d.epingle),
+            galerie: await Promise.all((d.galerie ?? []).map(async (e) => ({ type: e.type, src: await adresse(e.url) }))),
           })
         }
       }

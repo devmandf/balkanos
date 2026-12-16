@@ -1,10 +1,11 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { LIMITES } from '../../config'
 import { backend } from '../../lib/backend'
-import { FORMATS_ACCEPTES, TEXTE_FORMATS, poids, verifierFichier } from '../../lib/fichiers'
+import { TEXTE_FORMATS } from '../../lib/fichiers'
 import { useNavigation } from '../../lib/session'
-import type { Formule, TypeMedia } from '../../types'
-import { ApercuCarte, ApercuPub } from '../contact/Apercus'
+import type { Formule } from '../../types'
+import EditeurMedias, { finaliser, type ElementEditeur } from '../contact/EditeurMedias'
+import { FORMAT_CARTE, FORMAT_PUB } from '../contact/Recadreur'
 
 const VIDE = { titre: '', description: '', lien: '' }
 
@@ -15,50 +16,39 @@ const VIDE = { titre: '', description: '', lien: '' }
 export default function PublierDirect() {
   const id = useId()
   const { rafraichir } = useNavigation()
-  const selecteur = useRef<HTMLInputElement>(null)
   const [formule, setFormule] = useState<Formule>('publication')
   const [champs, setChamps] = useState(VIDE)
-  const [fichier, setFichier] = useState<{ fichier: File; url: string; type: TypeMedia } | null>(null)
+  const [elements, setElements] = useState<ElementEditeur[]>([])
   const [message, setMessage] = useState<{ texte: string; erreur: boolean } | null>(null)
   const [envoi, setEnvoi] = useState(false)
   const pub = formule === 'publicite'
 
-  const choisir = async (f: File | undefined) => {
-    if (!f) return
-    const url = URL.createObjectURL(f)
-    const { type, erreur } = await verifierFichier(f, url)
-    if (erreur || !type) {
-      URL.revokeObjectURL(url)
-      setMessage({ texte: erreur ?? 'Fichier refusé.', erreur: true })
-      return
-    }
-    if (fichier) URL.revokeObjectURL(fichier.url)
-    setMessage(null)
-    setFichier({ fichier: f, url, type })
+  const changerFormule = (f: Formule) => {
+    setFormule(f)
+    // Une publicité n'a qu'un visuel : on garde le premier.
+    if (f === 'publicite' && elements.length > 1) setElements(elements.slice(0, 1))
   }
 
   const publier = async (e: FormEvent) => {
     e.preventDefault()
     if (champs.titre.trim().length < 3) return setMessage({ texte: 'Ajoutez un titre (3 caractères minimum).', erreur: true })
-    if (!fichier) return setMessage({ texte: 'Ajoutez une image ou une vidéo.', erreur: true })
+    if (!elements.length) return setMessage({ texte: 'Ajoutez une photo ou une vidéo.', erreur: true })
     const lien = champs.lien.trim()
     if (pub && lien && !/^https?:\/\/\S+\.\S+/i.test(lien)) return setMessage({ texte: 'Le lien doit commencer par https://', erreur: true })
 
     setEnvoi(true)
     setMessage(null)
     try {
+      const medias = await finaliser(elements, pub ? FORMAT_PUB : FORMAT_CARTE)
       await backend.publierDirect({
         formule,
         titre: champs.titre.trim(),
         description: champs.description.trim(),
         lien: pub ? lien : '',
-        fichier: fichier.fichier,
-        typeMedia: fichier.type,
+        medias,
       })
-      URL.revokeObjectURL(fichier.url)
-      setFichier(null)
+      setElements([])
       setChamps(VIDE)
-      if (selecteur.current) selecteur.current.value = ''
       rafraichir()
       setMessage({ texte: pub ? "C'est en ligne : la publicité est affichée dans l'Espace publicitaire." : "C'est en ligne : le contenu occupe la première place de la grille.", erreur: false })
     } catch (err) {
@@ -67,12 +57,11 @@ export default function PublierDirect() {
       setEnvoi(false)
     }
   }
-
   const choix = (f: Formule, nom: string) => (
     <button
       type="button"
       aria-pressed={formule === f}
-      onClick={() => setFormule(f)}
+      onClick={() => changerFormule(f)}
       className={`h-10 flex-1 rounded-md px-3 text-[13px] font-semibold transition-colors duration-200 ${formule === f ? 'bg-white/12 text-white' : 'text-gris hover:text-white'}`}
     >
       {nom}
@@ -120,16 +109,6 @@ export default function PublierDirect() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-white/18 bg-white/[0.02] px-4 py-3">
-          <input ref={selecteur} type="file" accept={FORMATS_ACCEPTES} aria-label="Image ou vidéo" onChange={(e) => void choisir(e.target.files?.[0])} className="sr-only" tabIndex={-1} />
-          <button type="button" onClick={() => selecteur.current?.click()} className="pilule glare h-10 rounded-lg px-4 text-xs font-semibold text-texte hover:lueur">
-            {fichier ? 'Changer de fichier' : 'Choisir une image ou une vidéo'}
-          </button>
-          <p className="min-w-0 flex-1 truncate font-jura text-[11px] text-gris">
-            {fichier ? `${fichier.fichier.name} · ${poids(fichier.fichier.size)}` : TEXTE_FORMATS}
-          </p>
-        </div>
-
         {message && (
           <p role="alert" className={`text-xs font-medium leading-relaxed ${message.erreur ? 'text-[#ff6b72]' : 'text-white'}`}>
             {message.texte}
@@ -147,12 +126,14 @@ export default function PublierDirect() {
       </div>
 
       <div className="min-w-0 rounded-xl border border-trait bg-black/30 p-4">
-        {pub ? (
-          <ApercuPub src={fichier?.url ?? null} type={fichier?.type ?? null} titre={champs.titre} format="ordinateur" />
-        ) : (
-          <ApercuCarte src={fichier?.url ?? null} type={fichier?.type ?? null} titre={champs.titre} />
-        )}
-      </div>
-    </form>
+        <EditeurMedias
+          elements={elements}
+          onChange={setElements}
+          format={pub ? FORMAT_PUB : FORMAT_CARTE}
+          unSeul={pub}
+          onErreur={(m) => setMessage(m ? { texte: m, erreur: true } : null)}
+        />
+        <p className="mt-2 font-jura text-[11px] text-gris">{TEXTE_FORMATS}</p>
+      </div>    </form>
   )
 }

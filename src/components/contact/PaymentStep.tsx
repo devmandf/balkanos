@@ -27,7 +27,7 @@ export default function PaymentStep({ brouillon, onRetour, onEnvoye }: Props) {
       setErreur("Saisissez la référence reçue par SMS ou dans l'application.")
       return
     }
-    if (!brouillon.fichier || !brouillon.typeMedia) {
+    if (!brouillon.medias.length) {
       setErreur("Le fichier est manquant : revenez à l'étape précédente.")
       return
     }
@@ -42,8 +42,7 @@ export default function PaymentStep({ brouillon, onRetour, onEnvoye }: Props) {
         titre: brouillon.titre.trim(),
         description: brouillon.description.trim(),
         lien: brouillon.formule === 'publicite' ? brouillon.lien.trim() : '',
-        fichier: brouillon.fichier,
-        typeMedia: brouillon.typeMedia,
+        medias: brouillon.medias,
         montant,
         operateur,
         refTransaction: ref,

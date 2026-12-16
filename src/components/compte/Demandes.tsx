@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { LIMITES, NOM_SITE, OPERATEURS } from '../../config'
 import { backend } from '../../lib/backend'
-import { FORMATS_ACCEPTES, verifierFichier } from '../../lib/fichiers'
 import { NOM_FORMULE, dateCourte, enregistrerFichier, lienPropre, prix, slug, tarif } from '../../lib/outils'
 import { useNavigation } from '../../lib/session'
-import { MAX_EPINGLES, type Demande, type Statut, type TypeMedia } from '../../types'
-import Recadreur, { CADRAGE_DEPART, recadrer, type Cadrage } from '../contact/Recadreur'
+import { MAX_EPINGLES, type Demande, type Statut } from '../../types'
+import EditeurMedias, { depuisDemande, finaliser, type ElementEditeur } from '../contact/EditeurMedias'
+import { FORMAT_CARTE, FORMAT_PUB } from '../contact/Recadreur'
+import MaintenirPourConfirmer from '../MaintenirPourConfirmer'
 import { IconeCoche, IconeCorbeille, IconeCrayon, IconeFermer, IconeHorloge, IconePunaise, IconeTelecharger } from '../Icones'
 
 const JOUR = 24 * 60 * 60 * 1000
@@ -156,14 +157,13 @@ export function MesDemandes() {
             ) : aSupprimer === d.id ? (
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-trait pt-3">
                 <p className="flex-1 text-xs text-texte/85">Supprimer définitivement cette demande ?</p>
-                <button
-                  type="button"
+                <MaintenirPourConfirmer
                   disabled={occupe === d.id}
-                  onClick={() => void supprimer(d.id)}
-                  className="h-9 rounded-lg border border-rouge/70 px-3 text-xs font-semibold text-[#ff6b72] hover:bg-rouge/15"
+                  onConfirme={() => void supprimer(d.id)}
+                  className="h-9 rounded-lg border border-rouge/70 px-3 text-xs font-semibold text-white"
                 >
-                  Oui, supprimer
-                </button>
+                  Maintenir pour supprimer
+                </MaintenirPourConfirmer>
                 <button type="button" onClick={() => setASupprimer(null)} className={boutonSecondaire}>
                   Annuler
                 </button>
@@ -173,7 +173,7 @@ export function MesDemandes() {
                 <button
                   type="button"
                   disabled={occupe === d.id}
-                  onClick={() => setEdition({ id: d.id, titre: d.titre, description: d.description, lien: d.lien, fichier: null })}
+                  onClick={() => setEdition(nouvelleEdition(d))}
                   className={boutonSecondaire}
                 >
                   <IconeCrayon taille={14} />
@@ -409,16 +409,15 @@ export function DemandesRecues() {
               ) : aSupprimer === d.id ? (
                 <>
                   <p className="flex-1 text-xs text-texte/85">Supprimer définitivement cette demande et son fichier ?</p>
-                  <button
-                    type="button"
-                    onClick={() => {
+                  <MaintenirPourConfirmer
+                    onConfirme={() => {
                       setASupprimer(null)
                       void agir(d.id, () => backend.supprimerDemande(d.id))
                     }}
-                    className="h-9 rounded-lg border border-rouge/70 px-3 text-xs font-semibold text-[#ff6b72] hover:bg-rouge/15"
+                    className="h-9 rounded-lg border border-rouge/70 px-3 text-xs font-semibold text-white"
                   >
-                    Oui, supprimer
-                  </button>
+                    Maintenir pour supprimer
+                  </MaintenirPourConfirmer>
                   <button type="button" onClick={() => setASupprimer(null)} className={boutonSecondaire}>
                     Annuler
                   </button>
@@ -454,7 +453,7 @@ export function DemandesRecues() {
                     onClick={() => {
                       setRefus(null)
                       setASupprimer(null)
-                      setEdition({ id: d.id, titre: d.titre, description: d.description, lien: d.lien, fichier: null })
+                      setEdition(nouvelleEdition(d))
                     }}
                     className={boutonSecondaire}
                   >
@@ -506,13 +505,22 @@ type Edition = {
   titre: string
   description: string
   lien: string
-  /** Nouveau média choisi (null = garder l'actuel). */
-  fichier: { fichier: File; url: string; type: TypeMedia } | null
-  /** Cadrage de la nouvelle image (comme à la publication). */
-  cadrage?: Cadrage
+  /** Les médias (1er = couverture) : ceux déjà en ligne + les nouveaux, avec leur cadrage. */
+  elements: ElementEditeur[]
+  /** Vrai dès qu'on ajoute, retire ou déplace un média. */
+  mediasModifies: boolean
 }
 
-/** Admin : modifier le titre, la description, le lien (publicité) et remplacer le média. */
+const nouvelleEdition = (d: Demande): Edition => ({
+  id: d.id,
+  titre: d.titre,
+  description: d.description,
+  lien: d.lien,
+  elements: depuisDemande({ url: d.urlMedia, type: d.typeMedia }, d.galerie),
+  mediasModifies: false,
+})
+
+/** Modifier le titre, la description, le lien (publicité) et les médias (ajouter, retirer, recadrer les nouveaux). */
 function FormulaireModification({
   d,
   membre = false,
@@ -529,55 +537,23 @@ function FormulaireModification({
   onFermer: () => void
   onEnregistre: () => void
 }) {
-  const selecteur = useRef<HTMLInputElement>(null)
   const [erreur, setErreur] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const pub = d.formule === 'publicite'
-  const format = pub ? 9 / 16 : 16 / 9
-
-  // Libère l'aperçu du nouveau fichier quand le formulaire se ferme.
-  const apercu = useRef<string | null>(null)
-  apercu.current = edition.fichier?.url ?? null
-  useEffect(
-    () => () => {
-      if (apercu.current) URL.revokeObjectURL(apercu.current)
-    },
-    [],
-  )
-
-  const choisir = async (f: File | undefined) => {
-    if (!f) return
-    const url = URL.createObjectURL(f)
-    const { type, erreur: refus } = await verifierFichier(f, url)
-    if (refus || !type) {
-      URL.revokeObjectURL(url)
-      setErreur(refus ?? 'Fichier refusé.')
-      return
-    }
-    if (edition.fichier) URL.revokeObjectURL(edition.fichier.url)
-    setErreur('')
-    onChange({ ...edition, fichier: { fichier: f, url, type }, cadrage: CADRAGE_DEPART })
-  }
+  const format = pub ? FORMAT_PUB : FORMAT_CARTE
 
   const enregistrer = async () => {
     const titre = edition.titre.trim()
     if (titre.length < 3) return setErreur('Le titre doit faire au moins 3 caractères.')
     const lien = pub && edition.lien.trim() ? lienPropre(edition.lien) : ''
     if (pub && edition.lien.trim() && !lien) return setErreur('Lien incorrect. Exemple : https://monsite.sn')
+    if (!edition.elements.length) return setErreur('Gardez au moins une photo ou une vidéo.')
     setEnvoi(true)
     setErreur('')
     try {
-      // Nouvelle image : on envoie la partie choisie dans le cadre.
-      const nouveau = edition.fichier
-      const fichier =
-        nouveau?.type === 'image' ? await recadrer(nouveau.url, format, edition.cadrage ?? CADRAGE_DEPART, nouveau.fichier.name) : nouveau?.fichier
-      const modification = {
-        titre,
-        description: edition.description,
-        lien,
-        fichier,
-        typeMedia: nouveau?.type,
-      }
+      // Nouvelles photos : on envoie la partie choisie dans le cadre.
+      const medias = edition.mediasModifies ? await finaliser(edition.elements, format) : undefined
+      const modification = { titre, description: edition.description, lien, medias }
       await (membre ? backend.modifierMaDemande(d.id, modification) : backend.modifierDemande(d.id, modification))
       onEnregistre()
     } catch (e) {
@@ -585,7 +561,6 @@ function FormulaireModification({
       setEnvoi(false)
     }
   }
-
   const etiquette = 'mb-1 flex items-baseline justify-between gap-3 text-xs font-medium text-texte/85'
 
   return (
@@ -649,60 +624,17 @@ function FormulaireModification({
       )}
 
       <div className="flex flex-col gap-2">
-        <span className="text-xs font-medium text-texte/85">{d.typeMedia === 'video' && !edition.fichier ? 'Vidéo' : 'Photo ou vidéo'}</span>
-        <input
-          ref={selecteur}
-          type="file"
-          accept={FORMATS_ACCEPTES}
-          aria-label="Nouvelle image ou vidéo"
-          onChange={(e) => void choisir(e.target.files?.[0])}
-          className="sr-only"
-          tabIndex={-1}
-        />
-        {edition.fichier?.type === 'image' ? (
-          /* Nouvelle image : on la cadre, comme à la publication. */
-          <div className={pub ? 'w-full max-w-xs' : 'w-full max-w-md'}>
-            <Recadreur
-              src={edition.fichier.url}
-              format={format}
-              cadrage={edition.cadrage ?? CADRAGE_DEPART}
-              onChange={(c) => onChange({ ...edition, cadrage: c })}
-              onChanger={() => selecteur.current?.click()}
-            />
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className={`block shrink-0 overflow-hidden rounded-lg bg-black ${pub ? 'h-32 w-[72px]' : 'h-20 w-36'}`}>
-              {(edition.fichier?.type ?? d.typeMedia) === 'video' ? (
-                <video src={edition.fichier?.url ?? d.urlMedia} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-              ) : (
-                <img src={d.urlMedia} alt="" className="h-full w-full object-cover" />
-              )}
-            </span>
-            <button
-              type="button"
-              onClick={() => selecteur.current?.click()}
-              className="h-9 rounded-lg border border-rouge/45 bg-rouge/15 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-rouge/30"
-            >
-              {edition.fichier ? 'Changer la vidéo' : 'Remplacer'}
-            </button>
-          </div>
-        )}
-        {edition.fichier && (
-          <button
-            type="button"
-            onClick={() => {
-              URL.revokeObjectURL(edition.fichier!.url)
-              if (selecteur.current) selecteur.current.value = ''
-              onChange({ ...edition, fichier: null })
-            }}
-            className="self-start text-[11px] text-gris underline underline-offset-2 hover:text-white"
-          >
-            Garder {d.typeMedia === 'video' ? 'la vidéo actuelle' : 'l’image actuelle'}
-          </button>
-        )}
+        <span className="text-xs font-medium text-texte/85">{pub ? 'Visuel' : 'Photos et vidéo'}</span>
+        <div className={pub ? 'w-full max-w-xs' : 'w-full max-w-md'}>
+          <EditeurMedias
+            elements={edition.elements}
+            onChange={(elements) => onChange({ ...edition, elements, mediasModifies: true })}
+            format={format}
+            unSeul={pub}
+            onErreur={setErreur}
+          />
+        </div>
       </div>
-
       {erreur && (
         <p role="alert" className="text-[11px] font-medium text-[#ff6b72]">
           {erreur}

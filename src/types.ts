@@ -16,7 +16,19 @@ export type Media = {
   texte?: string
   /** Épinglé par l'admin : affiché en haut de la page Medias. */
   epingle?: boolean
+  /** Les autres médias de la publication (après la couverture), qu'on fait défiler une fois la carte ouverte. */
+  galerie?: { type: TypeMedia; src: string }[]
 }
+
+/** Par publication : 5 photos et 1 vidéo au maximum (une publicité : un seul visuel). */
+export const MAX_IMAGES = 5
+export const MAX_VIDEOS = 1
+
+/** Un média enregistré : son adresse et son type. */
+export type ElementMedia = { url: string; type: TypeMedia }
+
+/** Un média dans un formulaire : déjà en ligne (url seule) ou nouveau fichier (url = aperçu local). */
+export type MediaEdite = { url: string; type: TypeMedia; fichier?: File }
 
 export type Section = 'medias' | 'publier' | 'compte'
 
@@ -77,6 +89,8 @@ export type Demande = {
   epingle: boolean
   /** Dernière modification faite par la personne elle-même (null si jamais modifiée). */
   modifieeLe: string | null
+  /** Les autres médias, après la couverture (urlMedia). */
+  galerie: ElementMedia[]
 }
 
 export type NouvelleDemande = {
@@ -87,24 +101,24 @@ export type NouvelleDemande = {
   titre: string
   description: string
   lien: string
-  fichier: File
-  typeMedia: TypeMedia
+  /** Tous les médias, dans l'ordre : le 1er est la couverture. Ce sont tous de nouveaux fichiers. */
+  medias: MediaEdite[]
   montant: number
   operateur: string
   refTransaction: string
 }
 
 /** Contenu ajouté directement par l'admin : publié tout de suite. */
-export type PublicationDirecte = Pick<NouvelleDemande, 'formule' | 'titre' | 'description' | 'lien' | 'fichier' | 'typeMedia'>
+export type PublicationDirecte = Pick<NouvelleDemande, 'formule' | 'titre' | 'description' | 'lien' | 'medias'>
 
-/** Admin : modification d'une demande (déjà en ligne ou non). Sans fichier, le média actuel est conservé. */
+/** Modification d'une demande (déjà en ligne ou non). */
 export type ModificationDemande = {
   titre: string
   description: string
   /** Publicité uniquement ; '' pour aucun lien. */
   lien: string
-  fichier?: File
-  typeMedia?: TypeMedia
+  /** Nouvelle liste complète des médias (1er = couverture). Absente : les médias ne changent pas. */
+  medias?: MediaEdite[]
 }
 
 /** Publicité validée, affichée dans l'Espace publicitaire. */

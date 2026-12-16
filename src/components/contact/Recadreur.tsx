@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PE } from 'react'
 
 /** Position de l'image dans le cadre : zoom (1 = l'image remplit juste le cadre) et glissement (0 → 1). */
+/** Proportions des cadres : carte de la grille (16:9) et publicité (9:16). */
+export const FORMAT_CARTE = 16 / 9
+export const FORMAT_PUB = 9 / 16
+
 export type Cadrage = { zoom: number; x: number; y: number }
 export const CADRAGE_DEPART: Cadrage = { zoom: 1, x: 0.5, y: 0.5 }
 const ZOOM_MAX = 4

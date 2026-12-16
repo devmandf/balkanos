@@ -1,0 +1,111 @@
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+
+type Props = {
+  nombre: number
+  /** Affiche le média n° i. */
+  rendu: (i: number) => ReactNode
+  /** Les flèches du clavier changent de média (faux sur une vidéo : elles servent à avancer / reculer). */
+  clavier?: (i: number) => boolean
+  className?: string
+}
+
+const fleche =
+  'absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/12 bg-[rgba(10,10,12,0.6)] text-white backdrop-blur-md transition-colors duration-200 hover:bg-[rgba(40,40,44,0.8)]'
+
+/**
+ * Faire défiler les médias d'une publication : flèches ‹ ›, glisser du doigt, flèches du clavier.
+ * Les points en haut montrent où l'on est (le point rouge = le média affiché).
+ */
+export default function Galerie({ nombre, rendu, clavier = () => true, className = '' }: Props) {
+  const [[i, sens], setPosition] = useState<[number, number]>([0, 0])
+  const depart = useRef<{ x: number; y: number } | null>(null)
+
+  const aller = (n: number) => {
+    if (nombre < 2) return
+    const suivant = (n + nombre) % nombre
+    setPosition([suivant, n > i ? 1 : -1])
+  }
+
+  const dernier = useRef({ aller, i, clavier })
+  dernier.current = { aller, i, clavier }
+
+  useEffect(() => {
+    if (nombre < 2) return
+    const touche = (e: KeyboardEvent) => {
+      const cible = e.target instanceof HTMLElement ? e.target : null
+      if (cible && (['INPUT', 'TEXTAREA', 'SELECT'].includes(cible.tagName) || cible.isContentEditable)) return
+      const { aller: va, i: ici, clavier: permis } = dernier.current
+      if (!permis(ici)) return
+      if (e.key === 'ArrowLeft') va(ici - 1)
+      else if (e.key === 'ArrowRight') va(ici + 1)
+    }
+    window.addEventListener('keydown', touche)
+    return () => window.removeEventListener('keydown', touche)
+  }, [nombre])
+
+  if (nombre < 2) return <div className={`relative overflow-hidden bg-black ${className}`}>{rendu(0)}</div>
+
+  // Glisser du doigt (pas sur les commandes de la vidéo).
+  const appui = (e: PointerEvent<HTMLDivElement>) => {
+    const cible = e.target as HTMLElement
+    depart.current = cible.closest('[role=slider],input,button') ? null : { x: e.clientX, y: e.clientY }
+  }
+  const lacher = (e: PointerEvent<HTMLDivElement>) => {
+    const d = depart.current
+    depart.current = null
+    if (!d) return
+    const dx = e.clientX - d.x
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - d.y) * 1.5) aller(dx < 0 ? i + 1 : i - 1)
+  }
+
+  return (
+    <div onPointerDown={appui} onPointerUp={lacher} onPointerCancel={() => (depart.current = null)} className={`relative overflow-hidden bg-black ${className}`}>
+      <AnimatePresence initial={false} custom={sens} mode="popLayout">
+        <motion.div
+          key={i}
+          custom={sens}
+          variants={{
+            entree: (s: number) => ({ x: s >= 0 ? '100%' : '-100%', opacity: 0.4 }),
+            centre: { x: 0, opacity: 1 },
+            sortie: (s: number) => ({ x: s >= 0 ? '-100%' : '100%', opacity: 0.4 }),
+          }}
+          initial="entree"
+          animate="centre"
+          exit="sortie"
+          transition={{ duration: 0.32, ease: [0.2, 0.7, 0.2, 1] }}
+          className="absolute inset-0 flex"
+        >
+          {rendu(i)}
+        </motion.div>
+      </AnimatePresence>
+
+      <button type="button" onClick={() => aller(i - 1)} aria-label="Média précédent" className={`${fleche} left-3`}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+      </button>
+      <button type="button" onClick={() => aller(i + 1)} aria-label="Média suivant" className={`${fleche} right-3`}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      </button>
+
+      {/* Où l'on est : un point par média, le rouge = celui affiché. */}
+      <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center">
+        <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-[rgba(10,10,12,0.55)] px-2.5 py-1.5 backdrop-blur-md">
+          {Array.from({ length: nombre }, (_, n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => aller(n)}
+              aria-label={`Média ${n + 1} sur ${nombre}`}
+              aria-current={n === i || undefined}
+              className={`h-1.5 rounded-full transition-all duration-300 ${n === i ? 'w-5 bg-rouge' : 'w-1.5 bg-white/45 hover:bg-white/80'}`}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}

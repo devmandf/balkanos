@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { PAIEMENT_ACTIF } from '../../config'
 import { backend } from '../../lib/backend'
 import { useNavigation, useSession } from '../../lib/session'
-import type { Formule, TypeMedia } from '../../types'
+import type { Formule, MediaEdite, TypeMedia } from '../../types'
 import { IconeCoche } from '../Icones'
 import AuthPanel from '../compte/AuthPanel'
 import ContactForm from './ContactForm'
@@ -23,6 +23,8 @@ export type Brouillon = {
   /** Adresse locale (blob:) du fichier choisi : sert à l'aperçu, rien n'est envoyé. */
   apercu: string | null
   typeMedia: TypeMedia | null
+  /** Tous les médias, recadrés (1er = couverture). fichier / apercu / typeMedia = le 1er. */
+  medias: MediaEdite[]
   accepte: boolean
 }
 
@@ -37,6 +39,7 @@ const VIDE: Brouillon = {
   fichier: null,
   apercu: null,
   typeMedia: null,
+  medias: [],
   accepte: false,
 }
 
@@ -86,7 +89,7 @@ export default function Contact() {
   /** Formulaire validé : étape de paiement si elle est active, sinon envoi immédiat (gratuit). */
   const valider = async (b: Brouillon) => {
     if (PAIEMENT_ACTIF) return changerEtape('paiement')
-    if (!b.fichier || !b.typeMedia || envoi) return
+    if (!b.medias.length || envoi) return
     setEnvoi(true)
     setErreurEnvoi('')
     try {
@@ -98,8 +101,7 @@ export default function Contact() {
         titre: b.titre.trim(),
         description: b.description.trim(),
         lien: b.formule === 'publicite' ? b.lien.trim() : '',
-        fichier: b.fichier,
-        typeMedia: b.typeMedia,
+        medias: b.medias,
         montant: 0,
         operateur: '',
         refTransaction: '',
