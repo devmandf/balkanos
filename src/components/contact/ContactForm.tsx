@@ -22,9 +22,9 @@ type Props = {
   erreurEnvoi?: string
 }
 
-/** Les 6 écrans de l'assistant : une seule question par écran. */
-type Ecran = 0 | 1 | 2 | 3 | 4 | 5
-const NB_ECRANS = 6
+/** Les 5 écrans de l'assistant : une seule question par écran. */
+type Ecran = 0 | 1 | 2 | 3 | 4
+const NB_ECRANS = 5
 
 const CHOIX: { id: Formule; nom: string; Icone: typeof IconeMedias }[] = [
   { id: 'publication', nom: 'Une photo ou une vidéo', Icone: IconeMedias },
@@ -44,14 +44,14 @@ const FORMAT_PUB = 9 / 16
 
 const champ = 'champ h-14 min-h-0 rounded-xl px-4 text-[17px]'
 
-function Question({ children }: { children: ReactNode }) {
-  return <h3 className="mb-6 text-center text-[22px] font-semibold leading-snug text-white sm:text-[26px]">{children}</h3>
+function Question({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
+  return <h3 className={`${compact ? 'mb-3' : 'mb-6'} text-center text-[22px] font-semibold leading-snug text-white sm:text-[26px]`}>{children}</h3>
 }
 
 /**
  * Contact : assistant de publication.
- * 1. Que publier ? · 2. Le fichier · 3. Le titre · 4. La description (pub : le lien), facultative
- * 5. Nom et numéro · 6. La carte, puis « Envoyer ».
+ * 1. Que publier ? · 2. Le fichier (recadré dans le cadre guide) · 3. Titre et description (pub : titre et lien)
+ * 4. Nom et numéro · 5. La carte, puis « Envoyer ».
  */
 export default function ContactForm({ brouillon, onChange, onValider, envoi = false, erreurEnvoi = '' }: Props) {
   const { utilisateur } = useSession()
@@ -131,9 +131,11 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   /** Ce qui manque sur l'écran affiché (message court), ou null si tout va bien. */
   const manque = (): string | null => {
     if (ecran === 1 && !brouillon.fichier) return pub ? 'Ajoutez votre visuel' : 'Ajoutez une photo ou une vidéo'
-    if (ecran === 2 && brouillon.titre.trim().length < 3) return 'Écrivez un titre'
-    if (ecran === 3 && pub && brouillon.lien.trim() && !lienPropre(brouillon.lien)) return 'Ce lien ne fonctionne pas'
-    if (ecran === 4) {
+    if (ecran === 2) {
+      if (brouillon.titre.trim().length < 3) return 'Écrivez un titre'
+      if (pub && brouillon.lien.trim() && !lienPropre(brouillon.lien)) return 'Ce lien ne fonctionne pas'
+    }
+    if (ecran === 3) {
       if (brouillon.nom.trim().length < 2) return 'Écrivez votre nom'
       const tel = brouillon.telephone.trim()
       if (!tel.startsWith('+') || tel.replace(/\D/g, '').length < 9) return 'Écrivez votre numéro, avec l’indicatif du pays'
@@ -164,18 +166,6 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   /* -------------------------------------------------------------- écrans */
 
   const contenu = { src: brouillon.apercu, type: brouillon.typeMedia, titre: brouillon.titre, description: brouillon.description }
-
-  /** La carte telle qu'elle apparaît sur la page Medias (vide tant qu'il n'y a pas de titre). */
-  const carte = (
-    <div className="surface mx-auto w-full max-w-[300px] overflow-hidden rounded-xl">
-      <span className="block aspect-video w-full overflow-hidden bg-black">
-        <Visuel src={brouillon.apercu} type={brouillon.typeMedia} ajuste="entier" />
-      </span>
-      <span className="flex h-9 w-full items-center border-t border-trait px-3">
-        <span className="truncate text-[13px] font-medium text-white">{brouillon.titre}</span>
-      </span>
-    </div>
-  )
 
   /** Une publicité : visuel vertical, comme dans l'espace publicitaire. */
   const affichePub = (
@@ -224,7 +214,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   if (ecran === 1) {
     corps = (
       <>
-        <Question>{pub ? 'Ajoutez votre visuel' : 'Ajoutez votre photo ou vidéo'}</Question>
+        <Question compact>{pub ? 'Ajoutez votre visuel' : 'Ajoutez votre photo ou vidéo'}</Question>
         <input
           ref={selecteur}
           type="file"
@@ -236,10 +226,13 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
         />
         {source && brouillon.typeMedia === 'image' ? (
           <>
-            <Recadreur src={source.url} format={pub ? FORMAT_PUB : FORMAT_CARTE} cadrage={cadrage} onChange={setCadrage} />
-            <button type="button" onClick={() => selecteur.current?.click()} className="mt-2 h-11 self-center px-4 text-[15px] font-medium text-gris transition-colors hover:text-white">
-              Changer de photo
-            </button>
+            <Recadreur
+              src={source.url}
+              format={pub ? FORMAT_PUB : FORMAT_CARTE}
+              cadrage={cadrage}
+              onChange={setCadrage}
+              onChanger={() => selecteur.current?.click()}
+            />
           </>
         ) : (
         <button
@@ -274,57 +267,51 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   }
 
   if (ecran === 2) {
+    const etiquette = 'mb-1.5 block text-[15px] font-medium text-texte/85'
     corps = (
       <>
-        <Question>Donnez-lui un titre</Question>
-        <input
-          className={champ}
-          aria-label="Titre"
-          autoFocus
-          maxLength={LIMITES.titre}
-          autoComplete="off"
-          value={brouillon.titre}
-          onChange={(e) => modifier({ titre: e.target.value })}
-        />
-        <div className="pointer-events-none mt-6" aria-hidden>
-          {pub ? affichePub : carte}
+        <Question>{pub ? 'Titre et lien' : 'Titre et description'}</Question>
+        <div className="flex flex-col gap-5">
+          <label>
+            <span className={etiquette}>Titre</span>
+            <input
+              className={champ}
+              autoFocus
+              maxLength={LIMITES.titre}
+              autoComplete="off"
+              value={brouillon.titre}
+              onChange={(e) => modifier({ titre: e.target.value })}
+            />
+          </label>
+          {pub ? (
+            <label>
+              <span className={etiquette}>Lien de votre site</span>
+              <input
+                className={champ}
+                type="url"
+                inputMode="url"
+                maxLength={200}
+                value={brouillon.lien}
+                onChange={(e) => modifier({ lien: e.target.value })}
+              />
+            </label>
+          ) : (
+            <label>
+              <span className={etiquette}>Description</span>
+              <textarea
+                className="champ h-36 resize-none rounded-xl px-4 py-3 text-[17px] leading-relaxed"
+                maxLength={LIMITES.description}
+                value={brouillon.description}
+                onChange={(e) => modifier({ description: e.target.value })}
+              />
+            </label>
+          )}
         </div>
       </>
     )
   }
 
   if (ecran === 3) {
-    corps = pub ? (
-      <>
-        <Question>Avez-vous un site ?</Question>
-        <input
-          className={champ}
-          type="url"
-          inputMode="url"
-          aria-label="Lien de votre site"
-          placeholder="monsite.com"
-          autoFocus
-          maxLength={200}
-          value={brouillon.lien}
-          onChange={(e) => modifier({ lien: e.target.value })}
-        />
-      </>
-    ) : (
-      <>
-        <Question>Ajoutez une description</Question>
-        <textarea
-          className="champ h-44 resize-none rounded-xl px-4 py-3 text-[17px] leading-relaxed"
-          aria-label="Description"
-          autoFocus
-          maxLength={LIMITES.description}
-          value={brouillon.description}
-          onChange={(e) => modifier({ description: e.target.value })}
-        />
-      </>
-    )
-  }
-
-  if (ecran === 4) {
     corps = (
       <>
         <Question>Comment vous joindre ?</Question>
@@ -358,7 +345,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
     )
   }
 
-  if (ecran === 5) {
+  if (ecran === 4) {
     corps = (
       <>
         <Question>{pub ? 'Voilà votre publicité' : 'Voilà votre carte'}</Question>
@@ -375,13 +362,13 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   }
 
   const dernier = ecran === NB_ECRANS - 1
-  // Écran facultatif laissé vide : le bouton dit « Passer ».
-  const facultatifVide = ecran === 3 && !(pub ? brouillon.lien : brouillon.description).trim()
+  // Écran photo : boutons plus compacts, pour que tout tienne sans défiler.
+  const compact = ecran === 1
 
   return (
     <form onSubmit={suivant} noValidate className="mx-auto flex w-full max-w-[440px] flex-1 flex-col py-2">
-      {/* Avancement : 5 traits, rouges jusqu'à l'écran affiché. */}
-      <div className="mb-7 flex justify-center gap-1.5" aria-label={`Étape ${ecran + 1} sur ${NB_ECRANS}`}>
+      {/* Avancement : un trait par écran, rouges jusqu'à l'écran affiché. */}
+      <div className={`flex justify-center gap-1.5 ${compact ? 'mb-4' : 'mb-7'}`} aria-label={`Étape ${ecran + 1} sur ${NB_ECRANS}`}>
         {Array.from({ length: NB_ECRANS }, (_, i) => (
           <span key={i} className={`h-1 w-8 rounded-full transition-colors duration-300 ${i <= ecran ? 'bg-rouge' : 'bg-white/12'}`} />
         ))}
@@ -393,8 +380,8 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
         </motion.div>
       </AnimatePresence>
 
-      <div className="mt-auto pt-6">
-        <p role="alert" className="mb-2 min-h-5 text-center text-[15px] font-medium text-[#ff6b72]">
+      <div className={`mt-auto ${compact ? 'pt-2' : 'pt-6'}`}>
+        <p role="alert" className={`min-h-5 text-center text-[15px] font-medium text-[#ff6b72] ${compact ? 'mb-1' : 'mb-2'}`}>
           {erreur || erreurEnvoi}
         </p>
         {ecran > 0 && (
@@ -402,13 +389,19 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
             type="submit"
             data-spark
             disabled={envoi}
-            className="h-14 w-full rounded-2xl bg-rouge text-[18px] font-semibold text-white shadow-[0_0_30px_-8px_rgba(227,38,47,0.8)] transition-[filter,opacity] duration-200 hover:brightness-110 disabled:opacity-60"
+            className={`w-full bg-rouge font-semibold text-white shadow-[0_0_30px_-8px_rgba(227,38,47,0.8)] transition-[filter,opacity] duration-200 hover:brightness-110 disabled:opacity-60 ${
+              compact ? 'h-11 rounded-xl text-[16px]' : 'h-14 rounded-2xl text-[18px]'
+            }`}
           >
-            {envoi ? 'Envoi…' : dernier ? (PAIEMENT_ACTIF ? 'Continuer' : 'Envoyer') : facultatifVide ? 'Passer' : 'Suivant'}
+            {envoi ? 'Envoi…' : dernier ? (PAIEMENT_ACTIF ? 'Continuer' : 'Envoyer') : 'Suivant'}
           </button>
         )}
         {ecran > 0 && (
-          <button type="button" onClick={() => aller(ecran - 1)} className="mt-2 h-11 w-full text-[16px] font-medium text-gris transition-colors hover:text-white">
+          <button
+            type="button"
+            onClick={() => aller(ecran - 1)}
+            className={`w-full font-medium text-gris transition-colors hover:text-white ${compact ? 'mt-1 h-8 text-[14px]' : 'mt-2 h-11 text-[16px]'}`}
+          >
             Retour
           </button>
         )}

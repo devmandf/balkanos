@@ -256,3 +256,38 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Curseur de zoom du recadrage : trait rouge, rond blanc. */
+.curseur-rouge {
+  appearance: none;
+  height: 32px;
+  background: transparent;
+  cursor: pointer;
+}
+.curseur-rouge::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--color-rouge);
+}
+.curseur-rouge::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--color-rouge);
+}
+.curseur-rouge::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(227, 38, 47, 0.35);
+}
+.curseur-rouge::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(227, 38, 47, 0.35);
+}

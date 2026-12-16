@@ -11,6 +11,8 @@ type Props = {
   format: number
   cadrage: Cadrage
   onChange: (c: Cadrage) => void
+  /** Bouton « Changer », posé sur la photo. */
+  onChanger?: () => void
 }
 
 const borne = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
@@ -52,7 +54,7 @@ export async function recadrer(src: string, format: number, c: Cadrage, nom: str
  * Guide de cadrage : l'image entière est visible, assombrie hors du cadre.
  * On la fait glisser avec le doigt ou la souris, et on zoome avec − / + (ou la molette, ou deux doigts).
  */
-export default function Recadreur({ src, format, cadrage, onChange }: Props) {
+export default function Recadreur({ src, format, cadrage, onChange, onChanger }: Props) {
   const scene = useRef<HTMLDivElement>(null)
   const [taille, setTaille] = useState({ l: 0, h: 0 })
   const [img, setImg] = useState({ l: 0, h: 0 })
@@ -137,17 +139,17 @@ export default function Recadreur({ src, format, cadrage, onChange }: Props) {
     return () => el.removeEventListener('wheel', molette)
   }, [])
 
-  const bouton = 'flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] text-[26px] leading-none text-white transition-colors hover:border-white/35 disabled:opacity-30'
+  const bouton = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[20px] leading-none text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30'
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-1.5">
       <div
         ref={scene}
         onPointerDown={appui}
         onPointerMove={glisse}
         onPointerUp={lacher}
         onPointerCancel={lacher}
-        className={`relative w-full cursor-grab touch-none select-none overflow-hidden rounded-2xl bg-black active:cursor-grabbing ${format >= 1 ? 'aspect-[4/3]' : 'h-[min(46dvh,420px)]'}`}
+        className={`relative w-full cursor-grab touch-none select-none overflow-hidden rounded-2xl bg-black active:cursor-grabbing ${format >= 1 ? 'aspect-[16/10]' : 'h-[min(46dvh,420px)]'}`}
       >
         {s > 0 && (
           <img
@@ -169,9 +171,19 @@ export default function Recadreur({ src, format, cadrage, onChange }: Props) {
           <span className="absolute inset-x-0 top-1/3 h-px bg-white/25" />
           <span className="absolute inset-x-0 top-2/3 h-px bg-white/25" />
         </span>
+        {onChanger && (
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={onChanger}
+            className="absolute right-2.5 top-2.5 rounded-lg bg-black/70 px-3 py-1.5 text-[14px] font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/90"
+          >
+            Changer
+          </button>
+        )}
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 px-1">
         <button type="button" aria-label="Dézoomer" onClick={() => zoomer(cadrage.zoom / 1.25)} disabled={cadrage.zoom <= 1} className={bouton}>
           −
         </button>
@@ -183,7 +195,7 @@ export default function Recadreur({ src, format, cadrage, onChange }: Props) {
           step={0.01}
           value={cadrage.zoom}
           onChange={(e) => zoomer(Number(e.target.value))}
-          className="h-12 min-w-0 flex-1 accent-rouge"
+          className="curseur-rouge min-w-0 flex-1"
         />
         <button type="button" aria-label="Zoomer" onClick={() => zoomer(cadrage.zoom * 1.25)} disabled={cadrage.zoom >= ZOOM_MAX} className={bouton}>
           +
