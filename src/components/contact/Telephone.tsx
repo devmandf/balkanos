@@ -1,5 +1,5 @@
 import { AsYouType, getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 
 export const PAYS_DEPART: CountryCode = 'SN'
 
@@ -45,47 +45,82 @@ type Props = {
 /** Choix du pays (l'indicatif s'affiche tout seul) puis le numéro, mis en forme pendant la saisie. */
 export default function Telephone({ pays, saisie, onChange, champ }: Props) {
   const tous = useMemo(listePays, [])
+  const [actif, setActif] = useState(false)
+  // L'indicatif est écrit DANS la case, devant le numéro (même ligne, même police : parfaitement aligné).
+  // Case vide et pas touchée : on affiche seulement « Numéro » en gris.
+  const prefixe = `+${getCountryCallingCode(pays)} `
+  const affiche = actif || saisie ? prefixe + saisie : ''
+
+  /** Empêche le curseur d'entrer dans l'indicatif. */
+  const garderCurseur = (el: HTMLInputElement) => {
+    if ((el.selectionStart ?? 0) < prefixe.length) {
+      const fin = Math.max(el.selectionEnd ?? 0, prefixe.length)
+      el.setSelectionRange(prefixe.length, fin)
+    }
+  }
+
   return (
     <>
-      <select
-        aria-label="Pays"
-        value={pays}
-        onChange={(e) => {
-          const p = e.target.value as CountryCode
-          onChange(p, formaterNumero(p, saisie))
-        }}
-        className={`${champ} cursor-pointer [color-scheme:dark]`}
-      >
-        {tous.map((p) => (
-          <option key={p.code} value={p.code} className="bg-[#141417] text-white">
-            {p.nom} (+{p.indicatif})
-          </option>
-        ))}
-      </select>
-      <div className={`${champ} flex items-center gap-2 focus-within:border-white/45 focus-within:bg-white/[0.06]`}>
-        <span className="shrink-0 font-medium text-white">+{getCountryCallingCode(pays)}</span>
-        <input
-          type="tel"
-          inputMode="tel"
-          aria-label="Numéro"
-          placeholder="Numéro"
-          autoComplete="tel-national"
-          maxLength={18}
-          value={saisie}
+      <div className="relative">
+        <select
+          aria-label="Pays"
+          value={pays}
           onChange={(e) => {
-            const v = e.target.value
-            // Numéro collé avec son indicatif (« +33 6 12… ») : on choisit le pays tout seul.
-            if (v.trim().startsWith('+')) {
-              const n = parsePhoneNumberFromString(v)
-              if (n?.country) {
-                return onChange(n.country, formaterNumero(n.country, n.nationalNumber))
-              }
-            }
-            onChange(pays, formaterNumero(pays, v))
+            const p = e.target.value as CountryCode
+            onChange(p, formaterNumero(p, saisie))
           }}
-          className="h-full min-w-0 flex-1 bg-transparent text-[17px] text-texte outline-none placeholder:text-[rgb(142_142_147/0.75)]"
-        />
+          className={`${champ} cursor-pointer appearance-none pr-12 [color-scheme:dark]`}
+        >
+          {tous.map((p) => (
+            <option key={p.code} value={p.code} className="bg-[#141417] text-white">
+              {p.nom} (+{p.indicatif})
+            </option>
+          ))}
+        </select>
+        {/* Flèche « ouvrir la liste », bien à l'intérieur de la case. */}
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/70"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </div>
+      <input
+        type="tel"
+        inputMode="tel"
+        aria-label="Numéro"
+        placeholder="Numéro"
+        autoComplete="tel-national"
+        maxLength={24}
+        value={affiche}
+        onFocus={(e) => {
+          setActif(true)
+          const el = e.currentTarget
+          requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length))
+        }}
+        onBlur={() => setActif(false)}
+        onSelect={(e) => garderCurseur(e.currentTarget)}
+        onChange={(e) => {
+          const v = e.target.value
+          const p = prefixe.trim()
+          const reste = v.startsWith(p) ? v.slice(p.length) : v
+          // Numéro collé avec son indicatif (« +33 6 12… ») : on choisit le pays tout seul.
+          if (reste.trim().startsWith('+')) {
+            const n = parsePhoneNumberFromString(reste.trim())
+            if (n?.country) return onChange(n.country, formaterNumero(n.country, n.nationalNumber))
+          }
+          if (v.startsWith(p)) return onChange(pays, formaterNumero(pays, reste))
+          // Indicatif abîmé (effacement) : on le garde tel quel.
+          onChange(pays, saisie)
+        }}
+        className={champ}
+      />
     </>
   )
 }

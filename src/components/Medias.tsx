@@ -81,7 +81,6 @@ export default function Medias({ items, onOuvrir, delaiBase = 0, inactive }: Pro
   const bouton =
     'flex h-10 min-w-10 items-center justify-center rounded-[10px] px-2 text-[13px] font-semibold transition-[color,text-shadow,opacity] duration-200 max-md:h-11 max-md:min-w-11'
 
-  const total = enRecherche ? liste.length : items.length
 
   return (
     <div
@@ -115,9 +114,6 @@ export default function Medias({ items, onOuvrir, delaiBase = 0, inactive }: Pro
             </button>
           )}
         </div>
-        <p aria-live="polite" className="shrink-0 whitespace-nowrap font-jura text-xs text-gris">
-          {total} média{total > 1 ? 's' : ''}
-        </p>
       </div>
 
       {/* 2. Les 8 épinglés (cachés pendant une recherche) */}
