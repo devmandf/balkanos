@@ -18,7 +18,7 @@ export type Media = {
   epingle?: boolean
 }
 
-export type Section = 'medias' | 'contact' | 'compte'
+export type Section = 'medias' | 'publier' | 'compte'
 
 /** Nombre maximal de médias épinglés en haut de la page Medias. */
 export const MAX_EPINGLES = 8

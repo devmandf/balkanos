@@ -31,6 +31,8 @@ export function numeroComplet(pays: CountryCode, saisie: string) {
   return `+${getCountryCallingCode(pays)} ${formaterNumero(pays, chiffres)}`.slice(0, 20)
 }
 
+export const TROP_LONG = 'Trop de chiffres : vérifiez votre numéro'
+
 /** Ce qui ne va pas dans le numéro (message court), ou null s'il est bon. */
 export function erreurNumero(pays: CountryCode, saisie: string): string | null {
   let chiffres = saisie.replace(/\D/g, '')
@@ -45,7 +47,7 @@ export function erreurNumero(pays: CountryCode, saisie: string): string | null {
   const prefixe = (meta.numberingPlan as unknown as { nationalPrefix?: () => string | undefined } | undefined)?.nationalPrefix?.()
   if (prefixe && chiffres.startsWith(prefixe) && chiffres.length > Math.min(...longueurs)) chiffres = chiffres.slice(prefixe.length)
 
-  if (longueurs.length && chiffres.length > Math.max(...longueurs)) return 'Trop de chiffres : vérifiez votre numéro'
+  if (longueurs.length && chiffres.length > Math.max(...longueurs)) return TROP_LONG
   if (longueurs.length && chiffres.length < Math.min(...longueurs)) return 'Il manque des chiffres à votre numéro'
   return 'Ce numéro n’existe pas : vérifiez-le'
 }
@@ -55,10 +57,12 @@ type Props = {
   saisie: string
   onChange: (pays: CountryCode, saisie: string) => void
   champ: string
+  /** Numéro trop long : la case passe en rouge. */
+  trop?: boolean
 }
 
 /** Choix du pays (l'indicatif s'affiche tout seul) puis le numéro, mis en forme pendant la saisie. */
-export default function Telephone({ pays, saisie, onChange, champ }: Props) {
+export default function Telephone({ pays, saisie, onChange, champ, trop = false }: Props) {
   const tous = useMemo(listePays, [])
   const [actif, setActif] = useState(false)
   // L'indicatif est écrit DANS la case, devant le numéro (même ligne, même police : parfaitement aligné).
@@ -114,6 +118,7 @@ export default function Telephone({ pays, saisie, onChange, champ }: Props) {
         autoComplete="tel-national"
         maxLength={24}
         value={affiche}
+        aria-invalid={trop || undefined}
         onFocus={(e) => {
           setActif(true)
           const el = e.currentTarget

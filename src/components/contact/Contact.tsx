@@ -49,7 +49,7 @@ const glisse = {
   transition: { duration: 0.26, ease: [0.2, 0.7, 0.2, 1] as const },
 }
 
-/** Section Contact : formulaire + aperçus → (paiement par QR, si actif) → confirmation. */
+/** Section Publier : formulaire + aperçus → (paiement par QR, si actif) → confirmation. */
 export default function Contact() {
   const { utilisateur } = useSession()
   const { aller } = useNavigation()

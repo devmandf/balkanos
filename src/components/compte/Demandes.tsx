@@ -84,7 +84,7 @@ export function MesDemandes() {
           <button type="button" onClick={recharger} className={boutonSecondaire}>
             Actualiser
           </button>
-          <button type="button" data-spark onClick={() => aller('contact')} className="h-9 rounded-lg bg-white px-3 text-xs font-semibold text-black">
+          <button type="button" data-spark onClick={() => aller('publier')} className="h-9 rounded-lg bg-white px-3 text-xs font-semibold text-black">
             Publier un contenu
           </button>
         </div>

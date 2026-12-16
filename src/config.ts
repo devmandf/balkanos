@@ -32,7 +32,7 @@ export const TEXTE_FOOTER = '2027'
  * false → TOUT EST GRATUIT (offre de lancement « Free Limited ») : aucune étape de paiement,
  *         aucun prix ni QR code affiché nulle part. Les réglages de paiement ci-dessous sont
  *         simplement mis de côté.
- * true  → l'étape de paiement par QR code revient dans Contact, avec les prix ci-dessous.
+ * true  → l'étape de paiement par QR code revient dans Publier, avec les prix ci-dessous.
  */
 export const PAIEMENT_ACTIF = false
 
@@ -123,7 +123,7 @@ export type Publicite =
 
 /**
  * Contenu de la zone publicitaire quand aucune publicité payée n'est en cours.
- * (Une publicité envoyée par la page Contact puis validée passe toujours devant.)
+ * (Une publicité envoyée par la page Publier puis validée passe toujours devant.)
  * Exemples :
  *   { type: 'image', src: 'pub/affiche.jpg', lien: 'https://exemple.sn' }
  *   { type: 'video', src: 'pub/spot.mp4' }

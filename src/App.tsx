@@ -19,7 +19,7 @@ import type { Media, PubPubliee, Section } from './types'
 
 const TITRES: Record<Section, string> = {
   medias: 'Medias',
-  contact: 'Contact — publier un contenu',
+  publier: 'Publier un contenu',
   compte: 'Mon compte',
 }
 
@@ -120,7 +120,7 @@ function Site() {
                   className="fit:h-full"
                 >
                   {section === 'medias' && <Medias items={medias} onOuvrir={setOuvert} delaiBase={delaiCartes} inactive={!!ouvert} />}
-                  {section === 'contact' && <Contact />}
+                  {section === 'publier' && <Contact />}
                   {section === 'compte' && <Compte />}
                 </motion.div>
               </AnimatePresence>

@@ -1,11 +1,11 @@
 import { motion } from 'motion/react'
 import type { ComponentType } from 'react'
 import type { Section } from '../types'
-import { IconeEnveloppe, IconeMedias } from './Icones'
+import { IconeMedias, IconeTeleverser } from './Icones'
 
 const ENTREES: { id: Section; label: string; Icone: ComponentType<{ taille?: number; className?: string }> }[] = [
   { id: 'medias', label: 'Medias', Icone: IconeMedias },
-  { id: 'contact', label: 'Contact', Icone: IconeEnveloppe },
+  { id: 'publier', label: 'Publier', Icone: IconeTeleverser },
 ]
 
 type Props = { section: Section; onChange: (s: Section) => void }

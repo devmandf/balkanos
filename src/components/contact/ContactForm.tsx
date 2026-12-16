@@ -11,7 +11,7 @@ import { ApercuAgrandi, Visuel } from './Apercus'
 import Conditions from './Conditions'
 import Recadreur, { CADRAGE_DEPART, recadrer, type Cadrage } from './Recadreur'
 import type { Brouillon } from './Contact'
-import Telephone, { PAYS_DEPART, erreurNumero, numeroComplet } from './Telephone'
+import Telephone, { PAYS_DEPART, TROP_LONG, erreurNumero, numeroComplet } from './Telephone'
 import type { CountryCode } from 'libphonenumber-js'
 
 type Props = {
@@ -51,7 +51,7 @@ function Question({ children, compact = false }: { children: ReactNode; compact?
 }
 
 /**
- * Contact : assistant de publication.
+ * Publier : assistant de publication.
  * 1. Que publier ? · 2. Le fichier (recadré dans le cadre guide) · 3. Titre et description (pub : titre et lien)
  * 4. Nom et numéro · 5. La carte, puis « Envoyer ».
  */
@@ -66,6 +66,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   // Téléphone : pays choisi (indicatif automatique) et chiffres tapés, déjà mis en forme.
   const [pays, setPays] = useState<CountryCode>(PAYS_DEPART)
   const [saisieTel, setSaisieTel] = useState('')
+  const tropLong = erreurNumero(pays, saisieTel) === TROP_LONG
   // Contenu vérifié, gardé le temps que la personne se connecte.
   const verifie = useRef<Brouillon>(brouillon)
 
@@ -340,10 +341,14 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
             champ={champ}
             pays={pays}
             saisie={saisieTel}
+            trop={tropLong}
             onChange={(p, s) => {
               setPays(p)
               setSaisieTel(s)
               modifier({ telephone: numeroComplet(p, s) })
+              // Trop de chiffres : on le dit tout de suite, sans attendre « Suivant ».
+              const probleme = erreurNumero(p, s)
+              if (probleme === TROP_LONG) setErreur(probleme)
             }}
           />
         </div>

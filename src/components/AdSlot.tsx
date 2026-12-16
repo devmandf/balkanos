@@ -14,7 +14,7 @@ type Props = {
 
 /**
  * Zone publicitaire.
- * Priorité : 1) publicité envoyée par la page Contact et validée · 2) PUBLICITE de config.ts · 3) « Espace publicitaire ».
+ * Priorité : 1) publicité envoyée par la page Publier et validée · 2) PUBLICITE de config.ts · 3) « Espace publicitaire ».
  */
 export default function AdSlot({ variante, pub, className = '', delai = 0 }: Props) {
   const { pub: publiee } = useNavigation()
