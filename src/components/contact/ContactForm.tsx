@@ -1,413 +1,381 @@
-import { useEffect, useId, useRef, useState, type ComponentType, type DragEvent, type FormEvent, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
 import { LIMITES, PAIEMENT_ACTIF } from '../../config'
-import { FORMATS_ACCEPTES, TEXTE_FORMATS, poids, verifierFichier } from '../../lib/fichiers'
-import { etiquettePrix, lienPropre, tarif } from '../../lib/outils'
+import { FORMATS_ACCEPTES, verifierFichier } from '../../lib/fichiers'
+import { lienPropre } from '../../lib/outils'
 import { useSession } from '../../lib/session'
 import type { Formule } from '../../types'
 import { AuthModal } from '../compte/AuthPanel'
-import { IconeAnnonce, IconeFermer, IconeGrille, IconeTeleverser } from '../Icones'
-import { ApercuAgrandi, ApercuCarte, ApercuPub } from './Apercus'
+import { IconeMedias, IconePlus, IconePub } from '../Icones'
+import { ApercuAgrandi, Visuel } from './Apercus'
 import Conditions from './Conditions'
 import type { Brouillon } from './Contact'
-import PreviewHome from './PreviewHome'
 
 type Props = {
   brouillon: Brouillon
   onChange: (b: Brouillon) => void
-  /** Appelé avec le formulaire complet et vérifié (la personne est connectée). */
+  /** Appelé avec le contenu complet et vérifié (la personne est connectée). */
   onValider: (b: Brouillon) => void
-  /** Envoi en cours (mode gratuit : le formulaire est envoyé directement). */
+  /** Envoi en cours (mode gratuit : le contenu est envoyé directement). */
   envoi?: boolean
   erreurEnvoi?: string
 }
 
-type Erreurs = Partial<Record<'nom' | 'telephone' | 'email' | 'titre' | 'lien' | 'fichier' | 'accepte', string>>
+/** Les 5 écrans de l'assistant : une seule question par écran. */
+type Ecran = 0 | 1 | 2 | 3 | 4
+const NB_ECRANS = 5
 
-const FORMULES: { id: Formule; nom: string; detail: string; Icone: ComponentType<{ taille?: number; className?: string }> }[] = [
-  { id: 'publication', nom: 'Publication', detail: "Votre image ou vidéo dans la grille de la page d'accueil, avec titre, description et commentaires.", Icone: IconeGrille },
-  { id: 'publicite', nom: 'Publicité', detail: "Votre visuel dans l'Espace publicitaire, visible en permanence sur toutes les sections du site.", Icone: IconeAnnonce },
+const CHOIX: { id: Formule; nom: string; Icone: typeof IconeMedias }[] = [
+  { id: 'publication', nom: 'Une photo ou une vidéo', Icone: IconeMedias },
+  { id: 'publicite', nom: 'Une publicité', Icone: IconePub },
 ]
 
-type Vue = 'carte' | 'agrandi' | 'ordinateur' | 'telephone' | 'page'
-const VUES: Record<Formule, { id: Vue; label: string }[]> = {
-  publication: [
-    { id: 'carte', label: 'Carte' },
-    { id: 'agrandi', label: 'Carte ouverte' },
-    { id: 'page', label: 'Sur la page' },
-  ],
-  publicite: [
-    { id: 'ordinateur', label: 'Ordinateur' },
-    { id: 'telephone', label: 'Téléphone' },
-    { id: 'page', label: 'Sur la page' },
-  ],
+const glisse = {
+  initial: { opacity: 0, x: 24 },
+  animate: { opacity: 1, x: 0 },
+  exit: { opacity: 0, x: -24 },
+  transition: { duration: 0.24, ease: [0.2, 0.7, 0.2, 1] as const },
 }
 
-function Rubrique({ numero, titre, children }: { numero: number; titre: string; children: ReactNode }) {
-  return (
-    <section>
-      <h3 className="mb-2.5 flex items-center gap-2.5 font-jura text-[11px] font-semibold uppercase tracking-[0.2em] text-gris">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full border border-white/20 text-[10px] text-white">{numero}</span>
-        {titre}
-      </h3>
-      {children}
-    </section>
-  )
+const champ = 'champ h-14 min-h-0 rounded-xl px-4 text-[17px]'
+
+function Question({ children }: { children: ReactNode }) {
+  return <h3 className="mb-6 text-center text-[22px] font-semibold leading-snug text-white sm:text-[26px]">{children}</h3>
 }
 
-/** Étape 1 : formulaire à gauche, aperçus en taille réelle à droite. La zone défile si besoin. */
+/**
+ * Contact : assistant de publication.
+ * 1. Que publier ? · 2. Le fichier · 3. Le titre · 4. Nom et numéro · 5. La carte, puis « Envoyer ».
+ */
 export default function ContactForm({ brouillon, onChange, onValider, envoi = false, erreurEnvoi = '' }: Props) {
-  const id = useId()
   const { utilisateur } = useSession()
   const selecteur = useRef<HTMLInputElement>(null)
-  const [erreurs, setErreurs] = useState<Erreurs>({})
-  const [survolDepot, setSurvolDepot] = useState(false)
-  const [vue, setVue] = useState<Vue>(VUES[brouillon.formule][0].id)
+  const [ecran, setEcran] = useState<Ecran>(0)
+  const [erreur, setErreur] = useState('')
+  const [survol, setSurvol] = useState(false)
+  const [texteOuvert, setTexteOuvert] = useState(Boolean(brouillon.description))
+  const [carteOuverte, setCarteOuverte] = useState(false)
   const [conditionsOuvertes, setConditionsOuvertes] = useState(false)
   const [connexionOuverte, setConnexionOuverte] = useState(false)
-  // Formulaire vérifié, gardé le temps que la personne se connecte.
+  // Contenu vérifié, gardé le temps que la personne se connecte.
   const verifie = useRef<Brouillon>(brouillon)
 
   const pub = brouillon.formule === 'publicite'
-  const modifier = (champ: Partial<Brouillon>) => onChange({ ...brouillon, ...champ })
+  const modifier = (champs: Partial<Brouillon>) => {
+    setErreur('')
+    onChange({ ...brouillon, ...champs })
+  }
 
-  // En changeant de formule, on revient sur le premier aperçu de cette formule.
-  useEffect(() => setVue(VUES[brouillon.formule][0].id), [brouillon.formule])
+  useEffect(() => {
+    setErreur('')
+    setCarteOuverte(false)
+  }, [ecran])
 
-  const choisir = async (fichier: File | undefined) => {
+  const aller = (e: number) => setEcran(Math.max(0, Math.min(NB_ECRANS - 1, e)) as Ecran)
+
+  /* ------------------------------------------------------------- fichier */
+
+  const choisirFichier = async (fichier: File | undefined) => {
     if (!fichier) return
     const url = URL.createObjectURL(fichier)
-    const { type, erreur } = await verifierFichier(fichier, url)
-    if (erreur || !type) {
+    const { type, erreur: refus } = await verifierFichier(fichier, url)
+    if (refus || !type) {
       URL.revokeObjectURL(url)
-      setErreurs((e) => ({ ...e, fichier: erreur ?? 'Fichier refusé.' }))
+      setErreur(refus ?? 'Ce fichier ne convient pas.')
       return
     }
     if (brouillon.apercu) URL.revokeObjectURL(brouillon.apercu)
-    setErreurs((e) => ({ ...e, fichier: undefined }))
     modifier({ fichier, apercu: url, typeMedia: type })
   }
 
-  const retirer = () => {
-    if (brouillon.apercu) URL.revokeObjectURL(brouillon.apercu)
-    if (selecteur.current) selecteur.current.value = ''
-    modifier({ fichier: null, apercu: null, typeMedia: null })
+  const depot = (e: DragEvent<HTMLButtonElement>) => {
+    e.preventDefault()
+    setSurvol(false)
+    void choisirFichier(e.dataTransfer.files[0])
   }
 
-  const depot = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    setSurvolDepot(false)
-    void choisir(e.dataTransfer.files[0])
-  }
+  /* -------------------------------------------------------- vérification */
 
-  const valider = (e: FormEvent) => {
-    e.preventDefault()
-    const trouve: Erreurs = {}
-    if (brouillon.nom.trim().length < 2) trouve.nom = 'Indiquez votre nom.'
-    const tel = brouillon.telephone.trim()
-    if (!tel.startsWith('+')) trouve.telephone = 'Commencez par l’indicatif du pays, par exemple +221.'
-    else if (tel.replace(/\D/g, '').length < 9) trouve.telephone = 'Numéro incomplet.'
-    if (brouillon.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(brouillon.email.trim())) trouve.email = 'Adresse e-mail incorrecte.'
-    if (brouillon.titre.trim().length < 3) trouve.titre = 'Ajoutez un titre (3 caractères minimum).'
-    if (pub && brouillon.lien.trim() && !lienPropre(brouillon.lien)) trouve.lien = 'Lien incorrect. Exemple : https://monsite.sn'
-    if (!brouillon.fichier) trouve.fichier = 'Ajoutez une image ou une vidéo.'
-    if (!brouillon.accepte) trouve.accepte = 'Vous devez accepter les conditions de diffusion.'
-    setErreurs(trouve)
-    if (Object.keys(trouve).length > 0) {
-      // Amène le premier champ en erreur à l'écran.
-      requestAnimationFrame(() => document.querySelector('[data-erreur]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
-      return
+  /** Ce qui manque sur l'écran affiché (message court), ou null si tout va bien. */
+  const manque = (): string | null => {
+    if (ecran === 1 && !brouillon.fichier) return pub ? 'Ajoutez votre visuel' : 'Ajoutez une photo ou une vidéo'
+    if (ecran === 2) {
+      if (brouillon.titre.trim().length < 3) return 'Écrivez un titre'
+      if (pub && brouillon.lien.trim() && !lienPropre(brouillon.lien)) return 'Ce lien ne fonctionne pas'
     }
-    const final = pub ? { ...brouillon, lien: lienPropre(brouillon.lien) } : brouillon
-    if (pub) onChange(final)
+    if (ecran === 3) {
+      if (brouillon.nom.trim().length < 2) return 'Écrivez votre nom'
+      const tel = brouillon.telephone.trim()
+      if (!tel.startsWith('+') || tel.replace(/\D/g, '').length < 9) return 'Écrivez votre numéro, avec l’indicatif du pays'
+    }
+    return null
+  }
+
+  const suivant = (e?: FormEvent) => {
+    e?.preventDefault()
+    const probleme = manque()
+    if (probleme) return setErreur(probleme)
+    if (ecran < NB_ECRANS - 1) return aller(ecran + 1)
+    envoyer()
+  }
+
+  const envoyer = () => {
+    if (envoi) return
+    const final: Brouillon = { ...brouillon, accepte: true, lien: pub ? lienPropre(brouillon.lien) : '' }
+    onChange(final)
     verifie.current = final
-    // Un compte est nécessaire pour suivre sa demande : on le demande ici, sans perdre le formulaire.
+    // Un compte est nécessaire pour suivre sa demande : on le demande ici, sans rien perdre.
     if (!utilisateur) setConnexionOuverte(true)
     else onValider(final)
   }
 
-  const messageErreur = (nom: keyof Erreurs) =>
-    erreurs[nom] && (
-      <p id={`${id}-${nom}-erreur`} data-erreur role="alert" className="mt-1 text-[11px] font-medium text-[#ff6b72]">
-        {erreurs[nom]}
-      </p>
-    )
-
-  const etiquette = (pour: string, texte: string, complement?: ReactNode) => (
-    <label htmlFor={`${id}-${pour}`} className="mb-1 flex items-baseline justify-between gap-3 text-xs font-medium text-texte/85">
-      <span>{texte}</span>
-      {complement && <span className="font-jura font-normal tabular-nums text-gris">{complement}</span>}
-    </label>
-  )
-
-  const attributs = (nom: 'nom' | 'telephone' | 'email' | 'titre' | 'lien') => ({
-    id: `${id}-${nom}`,
-    value: brouillon[nom],
-    'aria-invalid': erreurs[nom] ? (true as const) : undefined,
-    'aria-describedby': erreurs[nom] ? `${id}-${nom}-erreur` : undefined,
-  })
+  /* -------------------------------------------------------------- écrans */
 
   const contenu = { src: brouillon.apercu, type: brouillon.typeMedia, titre: brouillon.titre, description: brouillon.description }
 
-  return (
-    <form onSubmit={valider} noValidate className="grid gap-7 lg:grid-cols-2 xl:gap-9">
-      {/* ============================================================ Formulaire */}
-      <div className="flex min-w-0 flex-col gap-6">
-        <Rubrique numero={1} titre="Catégorie">
-          <div role="radiogroup" aria-label="Type de publication" className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
-            {FORMULES.map(({ id: formule, nom, detail, Icone }) => {
-              const choisi = brouillon.formule === formule
-              const { jours } = tarif(formule)
-              return (
-                <label
-                  key={formule}
-                  className={`flex cursor-pointer gap-3 rounded-xl border p-3.5 transition-colors duration-200 has-focus-visible:outline-2 has-focus-visible:outline-white/75 ${
-                    choisi ? 'border-white/55 bg-white/[0.07]' : 'border-trait bg-white/[0.02] hover:border-white/20'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name={`${id}-formule`}
-                    value={formule}
-                    checked={choisi}
-                    onChange={() => modifier({ formule })}
-                    className="sr-only"
-                  />
-                  <Icone taille={22} className={`mt-0.5 shrink-0 ${choisi ? 'text-white' : 'text-gris'}`} />
-                  <span className="min-w-0">
-                    <span className={`block text-sm font-semibold ${choisi ? 'lueur' : 'text-texte'}`}>{nom}</span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-gris">{detail}</span>
-                    <span className="mt-1.5 block font-jura text-[13px] font-semibold text-white">
-                      {etiquettePrix(formule)} <span className="font-medium text-gris">· {jours} jours</span>
-                    </span>
-                  </span>
-                </label>
-              )
-            })}
-          </div>
-        </Rubrique>
+  /** La carte telle qu'elle apparaît sur la page Medias (vide tant qu'il n'y a pas de titre). */
+  const carte = (
+    <div className="surface mx-auto w-full max-w-[300px] overflow-hidden rounded-xl">
+      <span className="block aspect-[16/10] w-full overflow-hidden bg-black">
+        <Visuel src={brouillon.apercu} type={brouillon.typeMedia} ajuste="object-cover" />
+      </span>
+      <span className="flex h-9 w-full items-center border-t border-trait px-3">
+        <span className="truncate text-[13px] font-medium text-white">{brouillon.titre}</span>
+      </span>
+    </div>
+  )
 
-        <Rubrique numero={2} titre="Vos coordonnées">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="min-w-0">
-              {etiquette('nom', 'Nom')}
-              <input {...attributs('nom')} className="champ" placeholder="Votre nom" autoComplete="name" maxLength={60} onChange={(e) => modifier({ nom: e.target.value })} />
-              {messageErreur('nom')}
-            </div>
-            <div className="min-w-0">
-              {etiquette('telephone', 'Téléphone (WhatsApp)')}
-              <input
-                {...attributs('telephone')}
-                className="champ"
-                type="tel"
-                inputMode="tel"
-                placeholder="+"
-                autoComplete="tel"
-                maxLength={20}
-                onChange={(e) => modifier({ telephone: e.target.value })}
-                // Le numéro commence par l'indicatif du pays : « + » est posé dès qu'on clique dans le champ.
-                onFocus={() => !brouillon.telephone && modifier({ telephone: '+' })}
-                onBlur={() => brouillon.telephone.trim() === '+' && modifier({ telephone: '' })}
-              />
-              {messageErreur('telephone')}
-            </div>
-            <div className="min-w-0 sm:col-span-2">
-              {etiquette('email', 'E-mail', 'optionnel')}
-              <input
-                {...attributs('email')}
-                className="champ"
-                type="email"
-                inputMode="email"
-                placeholder="vous@exemple.com"
-                autoComplete="email"
-                maxLength={80}
-                onChange={(e) => modifier({ email: e.target.value })}
-              />
-              {messageErreur('email')}
-            </div>
-          </div>
-          <p className="mt-2 text-[11px] leading-relaxed text-gris">Ces informations servent uniquement à vous contacter. Elles ne sont jamais affichées sur le site.</p>
-        </Rubrique>
+  /** Une publicité : visuel vertical, comme dans l'espace publicitaire. */
+  const affichePub = (
+    <div className="surface mx-auto flex aspect-[9/16] w-full max-w-[200px] items-center justify-center overflow-hidden rounded-xl">
+      <Visuel src={brouillon.apercu} type={brouillon.typeMedia} ajuste="object-cover" />
+    </div>
+  )
 
-        <Rubrique numero={3} titre={pub ? 'Votre publicité' : 'Votre contenu'}>
-          <div className="flex flex-col gap-3">
-            <div>
-              {etiquette('titre', pub ? 'Titre (nom de votre publicité)' : 'Titre', `${brouillon.titre.length}/${LIMITES.titre}`)}
-              <input
-                {...attributs('titre')}
-                className="champ"
-                placeholder={pub ? 'Ex. : Boutique Awa — soldes de fin d’année' : 'Ex. : Grande braderie ce samedi au marché'}
-                maxLength={LIMITES.titre}
-                onChange={(e) => modifier({ titre: e.target.value })}
-              />
-              {messageErreur('titre')}
-            </div>
+  let corps: ReactNode = null
 
-            <div>
-              {etiquette('description', 'Description', `${brouillon.description.length}/${LIMITES.description}`)}
-              <textarea
-                id={`${id}-description`}
-                className="champ h-28 resize-none py-2.5 leading-relaxed"
-                placeholder={
-                  pub
-                    ? 'Quelques mots sur votre publicité (pour Balkanos uniquement, non affiché).'
-                    : 'Le texte affiché sous le titre quand on ouvre votre carte : lieu, date, prix, contact…'
-                }
-                maxLength={LIMITES.description}
-                value={brouillon.description}
-                onChange={(e) => modifier({ description: e.target.value })}
-              />
-            </div>
-
-            {pub && (
-              <div>
-                {etiquette('lien', 'Lien ouvert quand on clique sur la publicité', 'optionnel')}
-                <input
-                  {...attributs('lien')}
-                  className="champ"
-                  type="url"
-                  inputMode="url"
-                  placeholder="https://monsite.sn  ou  wa.me/221770000000"
-                  autoComplete="url"
-                  maxLength={200}
-                  onChange={(e) => modifier({ lien: e.target.value })}
-                />
-                {messageErreur('lien')}
-              </div>
-            )}
-
-            {/* Zone de dépôt */}
-            <div>
-              <span id={`${id}-fichier-label`} className="mb-1 block text-xs font-medium text-texte/85">
-                Image ou vidéo
-              </span>
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  setSurvolDepot(true)
+  if (ecran === 0) {
+    corps = (
+      <>
+        <Question>Que voulez-vous publier ?</Question>
+        <div role="radiogroup" aria-label="Que voulez-vous publier ?" className="flex flex-col gap-3">
+          {CHOIX.map(({ id, nom, Icone }) => {
+            // Le cadre rouge n'apparaît qu'une fois un choix fait (au retour sur cet écran).
+            const choisi = brouillon.formule === id && Boolean(brouillon.fichier)
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={brouillon.formule === id}
+                data-spark
+                onClick={() => {
+                  onChange({ ...brouillon, formule: id })
+                  aller(1)
                 }}
-                onDragLeave={() => setSurvolDepot(false)}
-                onDrop={depot}
-                className={`flex min-h-[132px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-4 text-center transition-colors duration-200 ${
-                  survolDepot ? 'border-white/60 bg-white/[0.07]' : erreurs.fichier ? 'border-rouge/70 bg-white/[0.02]' : 'border-white/18 bg-white/[0.02]'
+                className={`group flex h-[72px] items-center gap-4 rounded-2xl border px-4 text-left text-[18px] font-medium transition-colors duration-200 ${
+                  choisi ? 'border-rouge/80 bg-white/[0.05] text-white' : 'border-trait bg-white/[0.025] text-texte hover:border-white/25'
                 }`}
               >
-                <input
-                  ref={selecteur}
-                  type="file"
-                  accept={FORMATS_ACCEPTES}
-                  aria-labelledby={`${id}-fichier-label`}
-                  onChange={(e) => void choisir(e.target.files?.[0])}
-                  className="sr-only"
-                  tabIndex={-1}
-                />
-                {brouillon.fichier ? (
-                  <>
-                    <p className="max-w-full truncate text-sm font-medium text-white">{brouillon.fichier.name}</p>
-                    <p className="font-jura text-xs text-gris">
-                      {brouillon.typeMedia === 'video' ? 'Vidéo' : 'Image'} · {poids(brouillon.fichier.size)}
-                    </p>
-                    <div className="mt-1 flex gap-2">
-                      <button type="button" onClick={() => selecteur.current?.click()} className="pilule h-10 rounded-lg px-4 text-xs font-semibold text-texte hover:lueur">
-                        Changer de fichier
-                      </button>
-                      <button type="button" onClick={retirer} aria-label="Retirer le fichier" className="pilule flex h-10 w-10 items-center justify-center rounded-lg text-gris hover:text-white">
-                        <IconeFermer taille={15} />
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <IconeTeleverser taille={24} className="text-gris" />
-                    <p className="text-sm text-texte/85">Glissez votre fichier ici</p>
-                    <button type="button" onClick={() => selecteur.current?.click()} className="pilule glare h-10 rounded-lg px-4 text-xs font-semibold text-texte hover:lueur">
-                      Choisir un fichier
-                    </button>
-                    <p className="font-jura text-[11px] tracking-wide text-gris">{TEXTE_FORMATS}</p>
-                  </>
-                )}
-              </div>
-              {messageErreur('fichier')}
-              {pub && <p className="mt-1.5 text-[11px] leading-relaxed text-gris">Conseil : un visuel vertical (portrait), par exemple 1080 × 1920 px.</p>}
-            </div>
-          </div>
-        </Rubrique>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15">
+                  <Icone taille={22} className="text-gris transition-colors group-hover:text-white" />
+                </span>
+                {nom}
+              </button>
+            )
+          })}
+        </div>
+      </>
+    )
+  }
+
+  if (ecran === 1) {
+    corps = (
+      <>
+        <Question>{pub ? 'Ajoutez votre visuel' : 'Ajoutez votre photo ou vidéo'}</Question>
+        <input
+          ref={selecteur}
+          type="file"
+          accept={FORMATS_ACCEPTES}
+          onChange={(e) => void choisirFichier(e.target.files?.[0])}
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+        />
+        <button
+          type="button"
+          onClick={() => selecteur.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault()
+            setSurvol(true)
+          }}
+          onDragLeave={() => setSurvol(false)}
+          onDrop={depot}
+          className={`relative flex w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border-[1.5px] border-dashed text-[18px] text-gris transition-colors duration-200 ${
+            brouillon.apercu ? 'aspect-video border-transparent' : 'h-56'
+          } ${survol ? 'border-white/60 bg-white/[0.07]' : erreur ? 'border-rouge/70 bg-white/[0.02]' : 'border-white/20 bg-white/[0.025] hover:border-white/35'}`}
+        >
+          {brouillon.apercu ? (
+            <>
+              <Visuel src={brouillon.apercu} type={brouillon.typeMedia} ajuste="object-contain" />
+              <span className="absolute bottom-3 right-3 rounded-lg bg-black/70 px-3 py-1.5 text-[14px] font-medium text-white backdrop-blur-sm">Changer</span>
+            </>
+          ) : (
+            <>
+              <IconePlus taille={46} className="text-white/70" />
+              <span className="fit:hidden">Toucher ici</span>
+              <span className="hidden fit:inline">Cliquer ici</span>
+            </>
+          )}
+        </button>
+      </>
+    )
+  }
+
+  if (ecran === 2) {
+    corps = (
+      <>
+        <Question>Donnez-lui un titre</Question>
+        <input
+          className={champ}
+          aria-label="Titre"
+          autoFocus
+          maxLength={LIMITES.titre}
+          autoComplete="off"
+          value={brouillon.titre}
+          onChange={(e) => modifier({ titre: e.target.value })}
+        />
+
+        {pub ? (
+          <input
+            className={`${champ} mt-3`}
+            type="url"
+            inputMode="url"
+            aria-label="Lien de votre site (facultatif)"
+            placeholder="Lien de votre site (facultatif)"
+            maxLength={200}
+            value={brouillon.lien}
+            onChange={(e) => modifier({ lien: e.target.value })}
+          />
+        ) : texteOuvert ? (
+          <textarea
+            className="champ mt-3 h-28 resize-none rounded-xl px-4 py-3 text-[16px] leading-relaxed"
+            aria-label="Texte"
+            placeholder="Votre texte"
+            autoFocus
+            maxLength={LIMITES.description}
+            value={brouillon.description}
+            onChange={(e) => modifier({ description: e.target.value })}
+          />
+        ) : (
+          <button type="button" onClick={() => setTexteOuvert(true)} className="mt-3 self-center text-[15px] font-medium text-gris transition-colors hover:text-white">
+            + Ajouter un texte
+          </button>
+        )}
+
+        <div className="pointer-events-none mt-6" aria-hidden>
+          {pub ? affichePub : carte}
+        </div>
+      </>
+    )
+  }
+
+  if (ecran === 3) {
+    corps = (
+      <>
+        <Question>Comment vous joindre ?</Question>
+        <div className="flex flex-col gap-3">
+          <input
+            className={champ}
+            aria-label="Votre nom"
+            placeholder="Votre nom"
+            autoFocus
+            autoComplete="name"
+            maxLength={60}
+            value={brouillon.nom}
+            onChange={(e) => modifier({ nom: e.target.value })}
+          />
+          <input
+            className={champ}
+            type="tel"
+            inputMode="tel"
+            aria-label="Votre numéro"
+            placeholder="+"
+            autoComplete="tel"
+            maxLength={20}
+            value={brouillon.telephone}
+            onChange={(e) => modifier({ telephone: e.target.value })}
+            // Le numéro commence par l'indicatif du pays : « + » est posé dès qu'on touche le champ.
+            onFocus={() => !brouillon.telephone && modifier({ telephone: '+' })}
+            onBlur={() => brouillon.telephone.trim() === '+' && modifier({ telephone: '' })}
+          />
+        </div>
+      </>
+    )
+  }
+
+  if (ecran === 4) {
+    corps = (
+      <>
+        <Question>{pub ? 'Voilà votre publicité' : 'Voilà votre carte'}</Question>
+        {pub ? (
+          affichePub
+        ) : (
+          <button
+            type="button"
+            onClick={() => setCarteOuverte((o) => !o)}
+            aria-label={carteOuverte ? 'Revenir à la carte' : 'Voir la carte en grand'}
+            className="block w-full text-left transition-transform duration-200 active:scale-[0.98]"
+          >
+            {carteOuverte ? <ApercuAgrandi {...contenu} /> : carte}
+          </button>
+        )}
+        <p className="mt-5 text-center text-[14px] text-gris">
+          En envoyant, vous acceptez les{' '}
+          <button type="button" onClick={() => setConditionsOuvertes(true)} className="font-medium text-white underline decoration-white/40 underline-offset-4">
+            règles
+          </button>
+        </p>
+      </>
+    )
+  }
+
+  const dernier = ecran === NB_ECRANS - 1
+
+  return (
+    <form onSubmit={suivant} noValidate className="mx-auto flex w-full max-w-[440px] flex-1 flex-col py-2">
+      {/* Avancement : 5 traits, rouges jusqu'à l'écran affiché. */}
+      <div className="mb-7 flex justify-center gap-1.5" aria-label={`Étape ${ecran + 1} sur ${NB_ECRANS}`}>
+        {Array.from({ length: NB_ECRANS }, (_, i) => (
+          <span key={i} className={`h-1 w-8 rounded-full transition-colors duration-300 ${i <= ecran ? 'bg-rouge' : 'bg-white/12'}`} />
+        ))}
       </div>
 
-      {/* ================================================================ Aperçu */}
-      <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-0 lg:self-start">
-        <Rubrique numero={4} titre="Aperçu en direct">
-          <div role="group" aria-label="Type d'aperçu" className="mb-3 flex rounded-lg border border-trait p-0.5 text-xs font-semibold">
-            {VUES[brouillon.formule].map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                aria-pressed={vue === v.id}
-                onClick={() => setVue(v.id)}
-                className={`h-9 flex-1 rounded-md px-2 transition-colors duration-200 ${vue === v.id ? 'bg-white/12 text-white' : 'text-gris hover:text-white'}`}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={ecran} {...glisse} className="flex flex-col">
+          {corps}
+        </motion.div>
+      </AnimatePresence>
 
-          <div className="rounded-xl border border-trait bg-black/30 p-4">
-            {vue === 'carte' && <ApercuCarte {...contenu} />}
-            {vue === 'agrandi' && <ApercuAgrandi {...contenu} />}
-            {vue === 'ordinateur' && <ApercuPub {...contenu} format="ordinateur" />}
-            {vue === 'telephone' && <ApercuPub {...contenu} format="telephone" />}
-            {vue === 'page' && (
-              <>
-                <PreviewHome src={brouillon.apercu} type={brouillon.typeMedia} titre={brouillon.titre} formule={brouillon.formule} />
-                <p className="mt-2.5 text-center text-[11px] leading-relaxed text-gris">
-                  {pub
-                    ? "L'anneau lumineux montre l'Espace publicitaire, à droite de la page."
-                    : "L'anneau lumineux montre votre carte : le contenu le plus récent prend la première place de la grille."}
-                </p>
-              </>
-            )}
-          </div>
-          <p className="mt-2 text-[11px] text-gris">Rien n'est envoyé à cette étape : l'aperçu reste sur votre appareil.</p>
-        </Rubrique>
-
-        <div>
-          <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-texte/85">
-            <input
-              type="checkbox"
-              checked={brouillon.accepte}
-              onChange={(e) => modifier({ accepte: e.target.checked })}
-              aria-invalid={erreurs.accepte ? true : undefined}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-white"
-            />
-            <span>
-              J'accepte les{' '}
-              <button type="button" onClick={() => setConditionsOuvertes(true)} className="font-semibold text-white underline decoration-white/40 underline-offset-4 hover:lueur">
-                conditions de diffusion
-              </button>
-            </span>
-          </label>
-          {messageErreur('accepte')}
-        </div>
-
-        <div>
+      <div className="mt-auto pt-6">
+        <p role="alert" className="mb-2 min-h-5 text-center text-[15px] font-medium text-[#ff6b72]">
+          {erreur || erreurEnvoi}
+        </p>
+        {ecran > 0 && (
           <button
             type="submit"
             data-spark
             disabled={envoi}
-            className="glare h-12 w-full rounded-xl bg-white text-sm font-semibold text-black shadow-[0_0_28px_-6px_rgba(255,255,255,0.55)] transition-[filter,opacity] duration-200 hover:brightness-110 disabled:opacity-60"
+            className="h-14 w-full rounded-2xl bg-rouge text-[18px] font-semibold text-white shadow-[0_0_30px_-8px_rgba(227,38,47,0.8)] transition-[filter,opacity] duration-200 hover:brightness-110 disabled:opacity-60"
           >
-            {envoi ? 'Envoi en cours…' : PAIEMENT_ACTIF ? 'Je valide' : "J'envoie ma demande"}
+            {envoi ? 'Envoi…' : dernier ? (PAIEMENT_ACTIF ? 'Continuer' : 'Envoyer') : 'Suivant'}
           </button>
-          {erreurEnvoi && (
-            <p role="alert" className="mt-2 text-center text-[11px] font-medium text-[#ff6b72]">
-              {erreurEnvoi}
-            </p>
-          )}
-          {!utilisateur && (
-            <p className="mt-2 text-center text-[11px] leading-relaxed text-gris">
-              Un compte gratuit vous sera demandé juste après, pour suivre l'avancement de votre demande.
-            </p>
-          )}
-        </div>
+        )}
+        {ecran > 0 && (
+          <button type="button" onClick={() => aller(ecran - 1)} className="mt-2 h-11 w-full text-[16px] font-medium text-gris transition-colors hover:text-white">
+            Retour
+          </button>
+        )}
       </div>
 
       <Conditions ouvert={conditionsOuvertes} onFermer={() => setConditionsOuvertes(false)} />
@@ -418,7 +386,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
           setConnexionOuverte(false)
           onValider(verifie.current)
         }}
-        intro="Connectez-vous ou créez un compte pour envoyer votre contenu et suivre votre demande. Votre formulaire est conservé."
+        intro="Connectez-vous pour envoyer. Rien n’est perdu."
       />
     </form>
   )

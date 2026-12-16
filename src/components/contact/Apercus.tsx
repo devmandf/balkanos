@@ -74,10 +74,8 @@ export function ApercuAgrandi({ src, type, titre, description }: Contenu) {
       </span>
       <div className="border-t border-trait px-4 py-3.5">
         <p className="font-jura text-[11px] font-semibold uppercase tracking-[0.2em] text-gris">Annonce · {dateCourte(new Date().toISOString())}</p>
-        <p className="mt-1.5 text-[19px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{titre.trim() || TITRE_VIDE}</p>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-texte/75 [overflow-wrap:anywhere]">
-          {description?.trim() || <span className="text-gris">Votre description apparaîtra ici.</span>}
-        </p>
+        <p className="mt-1.5 text-[19px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{titre.trim()}</p>
+        {description?.trim() && <p className="mt-1.5 text-[13px] leading-relaxed text-texte/75 [overflow-wrap:anywhere]">{description.trim()}</p>}
       </div>
     </div>
   )

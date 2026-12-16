@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { PAIEMENT_ACTIF, TEXTES } from '../../config'
+import { PAIEMENT_ACTIF } from '../../config'
 import { backend } from '../../lib/backend'
 import { useNavigation, useSession } from '../../lib/session'
 import type { Formule, TypeMedia } from '../../types'
@@ -39,15 +39,8 @@ const VIDE: Brouillon = {
   accepte: false,
 }
 
-type Etape = 'formulaire' | 'paiement' | 'merci'
 // Tant que tout est gratuit (PAIEMENT_ACTIF = false), l'étape « Paiement » n'existe pas.
-const ETAPES = (
-  [
-    { id: 'formulaire', label: 'Votre contenu' },
-    { id: 'paiement', label: 'Paiement' },
-    { id: 'merci', label: 'Confirmation' },
-  ] satisfies { id: Etape; label: string }[]
-).filter((e) => PAIEMENT_ACTIF || e.id !== 'paiement')
+type Etape = 'formulaire' | 'paiement' | 'merci'
 
 const glisse = {
   initial: { opacity: 0, x: 16 },
@@ -64,7 +57,6 @@ export default function Contact() {
   const [brouillon, setBrouillon] = useState<Brouillon>(VIDE)
   const [resultat, setResultat] = useState<{ mode: 'supabase' | 'demo'; reference: string } | null>(null)
   const zone = useRef<HTMLDivElement>(null)
-  const rang = ETAPES.findIndex((e) => e.id === etape)
   const [envoi, setEnvoi] = useState(false)
   const [erreurEnvoi, setErreurEnvoi] = useState('')
 
@@ -129,32 +121,13 @@ export default function Contact() {
 
   return (
     <div className="surface flex flex-col overflow-hidden rounded-xl fit:h-full">
-      {/* En-tête : titre, tarif, étapes */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-trait px-4 py-3 xl:px-6">
-        <h2 className="text-[15px] font-semibold text-white">
-          Publier sur Balkanos
-        </h2>
-        <ol className="flex items-center gap-2 text-xs font-medium sm:gap-3">
-          {ETAPES.map((e, i) => (
-            <li key={e.id} aria-current={i === rang ? 'step' : undefined} className={`flex items-center gap-1.5 ${i === rang ? 'text-white' : 'text-gris'}`}>
-              <span
-                className={`flex h-5 w-5 items-center justify-center rounded-full border font-jura text-[11px] font-bold ${
-                  i === rang ? 'border-white/70 text-white' : 'border-white/15'
-                }`}
-              >
-                {i < rang ? <IconeCoche taille={11} strokeWidth={3} /> : i + 1}
-              </span>
-              <span className={i === rang ? '' : 'hidden sm:inline'}>{e.label}</span>
-            </li>
-          ))}
-        </ol>
-      </div>
+      <h2 className="sr-only">Publier sur Balkanos</h2>
 
       {/* Cette zone défile si le contenu est plus haut que l'écran. */}
-      <div ref={zone} className="defile min-h-0 flex-1 p-4 xl:p-6">
+      <div ref={zone} className="defile flex min-h-0 flex-1 flex-col p-4 xl:p-6">
         <AnimatePresence mode="wait">
           {etape === 'formulaire' && (
-            <motion.div key="formulaire" {...glisse}>
+            <motion.div key="formulaire" {...glisse} className="flex flex-1 flex-col">
               <ContactForm brouillon={brouillon} onChange={setBrouillon} onValider={valider} envoi={envoi} erreurEnvoi={erreurEnvoi} />
             </motion.div>
           )}
@@ -173,12 +146,17 @@ export default function Contact() {
           )}
 
           {etape === 'merci' && (
-            <motion.div key="merci" {...glisse} className="flex min-h-72 flex-col items-center justify-center gap-4 px-4 py-8 text-center fit:min-h-full">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/25 text-white shadow-[0_0_30px_rgba(255,255,255,0.25)]">
-                <IconeCoche taille={26} />
-              </span>
-              <p role="status" className="lueur max-w-md text-lg font-semibold leading-snug">
-                {TEXTES.merci}
+            <motion.div key="merci" {...glisse} className="mx-auto flex w-full max-w-[440px] flex-1 flex-col items-center justify-center gap-5 px-4 py-8 text-center">
+              <motion.span
+                initial={{ scale: 0.4, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }}
+                className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-rouge text-white shadow-[0_0_40px_-6px_rgba(227,38,47,0.8)]"
+              >
+                <IconeCoche taille={46} />
+              </motion.span>
+              <p role="status" className="text-[26px] font-semibold text-white">
+                C’est envoyé
               </p>
               {resultat?.reference && (
                 <p className="text-sm text-gris">
@@ -191,22 +169,17 @@ export default function Contact() {
                   « Entrer comme administratrice (démo) ».
                 </p>
               )}
-              <div className="mt-2 flex flex-wrap justify-center gap-2">
-                <button
-                  type="button"
-                  data-spark
-                  onClick={() => aller('compte')}
-                  className="glare h-11 rounded-xl bg-white px-5 text-sm font-semibold text-black shadow-[0_0_28px_-6px_rgba(255,255,255,0.55)]"
-                >
-                  Suivre ma demande
-                </button>
+              <div className="mt-4 flex w-full flex-col gap-2">
                 <button
                   type="button"
                   data-spark
                   onClick={recommencer}
-                  className="pilule glare h-11 rounded-xl px-5 text-sm font-semibold text-texte transition-[color,text-shadow] duration-300 hover:lueur"
+                  className="h-14 w-full rounded-2xl bg-rouge text-[18px] font-semibold text-white shadow-[0_0_30px_-8px_rgba(227,38,47,0.8)] transition-[filter] duration-200 hover:brightness-110"
                 >
-                  Envoyer un autre contenu
+                  Publier autre chose
+                </button>
+                <button type="button" onClick={() => aller('compte')} className="h-11 w-full text-[16px] font-medium text-gris transition-colors hover:text-white">
+                  Suivre ma demande
                 </button>
               </div>
             </motion.div>

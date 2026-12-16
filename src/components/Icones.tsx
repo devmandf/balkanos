@@ -166,6 +166,21 @@ export const IconeGrille = (p: Props) => (
   </Icone>
 )
 
+/** Cadre « AD » : une publicité. */
+export const IconePub = (p: Props) => (
+  <Icone {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+    <path d="m6.8 15 2.1-6 2.1 6M7.5 13.2h2.8" />
+    <path d="M13.5 9v6h1.4a3 3 0 0 0 0-6h-1.4Z" />
+  </Icone>
+)
+
+export const IconePlus = (p: Props) => (
+  <Icone {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Icone>
+)
+
 export const IconeAnnonce = (p: Props) => (
   <Icone {...p}>
     <path d="M4 10v4h3l8 4.5v-13L7 10H4Z" />
