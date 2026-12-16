@@ -137,8 +137,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
     }
     if (ecran === 3) {
       if (brouillon.nom.trim().length < 2) return 'Écrivez votre nom'
-      const tel = brouillon.telephone.trim()
-      if (!tel.startsWith('+') || tel.replace(/\D/g, '').length < 9) return 'Écrivez votre numéro, avec l’indicatif du pays'
+      if (brouillon.telephone.replace(/\D/g, '').length < 8) return 'Écrivez votre numéro'
     }
     return null
   }
@@ -297,12 +296,17 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
             </label>
           ) : (
             <label>
-              <span className={etiquette}>Description</span>
+              <span className={`${etiquette} flex items-baseline justify-between`}>
+                Description
+                <span className="font-jura text-[13px] font-normal tabular-nums text-gris">
+                  {brouillon.description.length}/{LIMITES.description}
+                </span>
+              </span>
               <textarea
                 className="champ h-36 resize-none rounded-xl px-4 py-3 text-[17px] leading-relaxed"
                 maxLength={LIMITES.description}
                 value={brouillon.description}
-                onChange={(e) => modifier({ description: e.target.value })}
+                onChange={(e) => modifier({ description: e.target.value.slice(0, LIMITES.description) })}
               />
             </label>
           )}
@@ -326,28 +330,17 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
             value={brouillon.nom}
             onChange={(e) => modifier({ nom: e.target.value })}
           />
-          <div className="relative">
-            <input
-              className={champ}
-              type="tel"
-              inputMode="tel"
-              aria-label="Votre numéro"
-              autoComplete="tel"
-              maxLength={20}
-              value={brouillon.telephone}
-              onChange={(e) => modifier({ telephone: e.target.value })}
-              // Le numéro commence par l'indicatif du pays : « + » est posé dès qu'on touche le champ.
-              onFocus={() => !brouillon.telephone && modifier({ telephone: '+' })}
-              onBlur={() => brouillon.telephone.trim() === '+' && modifier({ telephone: '' })}
-            />
-            {/* Texte gris « Numéro » juste après le « + », tant que rien n'est tapé. */}
-            {['', '+'].includes(brouillon.telephone.trim()) && (
-              <span aria-hidden className="pointer-events-none absolute inset-y-0 left-4 flex items-center whitespace-pre text-[17px]">
-                <span className={brouillon.telephone ? 'invisible' : 'text-gris'}>+</span>
-                <span className="text-gris">Numéro</span>
-              </span>
-            )}
-          </div>
+          <input
+            className={champ}
+            type="tel"
+            inputMode="tel"
+            aria-label="Numéro"
+            placeholder="Numéro"
+            autoComplete="tel"
+            maxLength={20}
+            value={brouillon.telephone}
+            onChange={(e) => modifier({ telephone: e.target.value })}
+          />
         </div>
       </>
     )

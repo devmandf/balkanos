@@ -399,8 +399,15 @@ export function DemandesRecues() {
                     <IconeTelecharger taille={14} />
                     Télécharger {d.typeMedia === 'video' ? 'la vidéo' : "l'image"}
                   </button>
-                  <button type="button" disabled={occupe === d.id} onClick={() => setASupprimer(d.id)} aria-label="Supprimer la demande" className={`${boutonSecondaire} w-9 px-0 text-gris`}>
-                    <IconeCorbeille taille={14} />
+                  <button
+                    type="button"
+                    disabled={occupe === d.id}
+                    onClick={() => setASupprimer(d.id)}
+                    aria-label="Supprimer la demande"
+                    title="Supprimer"
+                    className="flex h-9 w-11 items-center justify-center rounded-lg border border-rouge/50 bg-rouge/15 text-[#ff6b72] transition-colors hover:bg-rouge hover:text-white disabled:opacity-50"
+                  >
+                    <IconeCorbeille taille={20} />
                   </button>
                 </>
               )}
