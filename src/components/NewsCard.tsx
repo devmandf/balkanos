@@ -3,6 +3,7 @@ import type { Media } from '../types'
 import { asset } from '../lib/outils'
 import { suivreSouris } from './bits/spotlight'
 import { IconeLecture, IconeMedias } from './Icones'
+import VignetteVideo from './VignetteVideo'
 
 type Props = {
   media: Media
@@ -42,13 +43,9 @@ export default function NewsCard({ media, index, delaiBase = 0, onOuvrir, limite
       <span className="relative block aspect-video w-full overflow-hidden bg-black fit:aspect-auto fit:min-h-0 fit:flex-1">
         {(estVideo ? [false] : [true, false]).map((fond) =>
           estVideo && !media.poster ? (
-            <video
+            <VignetteVideo
               key={String(fond)}
-              src={`${asset(media.src)}#t=0.1`}
-              muted
-              playsInline
-              preload="metadata"
-              aria-hidden={fond || undefined}
+              src={asset(media.src)}
               className={
                 fond
                   ? 'absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl'

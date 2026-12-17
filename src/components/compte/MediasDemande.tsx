@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Demande, ElementMedia } from '../../types'
 import { IconeLecture, IconeMedias } from '../Icones'
 import Visionneuse from '../Visionneuse'
+import VignetteVideo from '../VignetteVideo'
 
 /** Tous les médias d'une demande, dans l'ordre (1er = couverture). */
 export const mediasDe = (d: Demande): ElementMedia[] => (d.urlMedia ? [{ url: d.urlMedia, type: d.typeMedia }, ...(d.galerie ?? [])] : [])
@@ -9,7 +10,7 @@ export const mediasDe = (d: Demande): ElementMedia[] => (d.urlMedia ? [{ url: d.
 function Miniature({ m, className = '' }: { m: ElementMedia; className?: string }) {
   return m.type === 'video' ? (
     <>
-      <video src={`${m.url}#t=0.1`} muted playsInline preload="metadata" className={`h-full w-full object-cover ${className}`} />
+      <VignetteVideo src={m.url} className={`h-full w-full object-cover ${className}`} />
       <span className="absolute inset-0 flex items-center justify-center text-white/90">
         <IconeLecture taille={14} />
       </span>
