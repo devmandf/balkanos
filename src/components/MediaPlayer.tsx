@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ToucheReact, type PointerEvent, type CSSProperties } from 'react'
 import type { TypeMedia } from '../types'
 import { asset, duree } from '../lib/outils'
+import Chargement from './Chargement'
 import {
   IconeFermer,
   IconeLecture,
@@ -260,6 +261,17 @@ export default function MediaPlayer({
     return `${url}${url.includes('?') ? '&' : '?'}essai=${essai}`
   })()
 
+  // Animation de chargement : tant que le média affiché n'est pas prêt,
+  // et pendant la lecture si la vidéo doit attendre la suite (connexion lente).
+  const adresseAffichee = estVideo ? adresseVideo : asset(src)
+  const [pretPour, setPretPour] = useState<string | null>(null)
+  const [enAttente, setEnAttente] = useState(false)
+  const marquerPret = () => {
+    setPretPour(adresseAffichee)
+    setEnAttente(false)
+  }
+  const chargementVisible = pretPour !== adresseAffichee || enAttente
+
   // À l'ouverture, le lecteur prend le focus : les raccourcis clavier marchent tout de suite.
   useEffect(() => {
     if (onFermer) cadre.current?.focus({ preventScroll: true })
@@ -310,6 +322,12 @@ export default function MediaPlayer({
           playsInline
           preload="metadata"
           aria-label={titre}
+          onLoadedData={marquerPret}
+          onError={marquerPret}
+          onWaiting={() => setEnAttente(true)}
+          onPlaying={() => setEnAttente(false)}
+          onCanPlay={() => setEnAttente(false)}
+          onSeeked={() => setEnAttente(false)}
           onLoadedMetadata={() => {
             // Après une relance automatique, la lecture reprend toute seule.
             if (essai > 0 && lectureAuto && video.current?.paused) lancer()
@@ -339,6 +357,8 @@ export default function MediaPlayer({
         <img
           src={asset(src)}
           alt={titre}
+          onLoad={marquerPret}
+          onError={marquerPret}
           {...(onAgrandir && {
             role: 'button',
             tabIndex: 0,
@@ -351,6 +371,8 @@ export default function MediaPlayer({
           className={`h-full w-full object-contain ${onAgrandir ? 'cursor-zoom-in' : ''}`}
         />
       )}
+
+      <Chargement visible={chargementVisible} fond={false} />
 
       {!estVideo && legende && (
         <p className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent px-4 pb-3 pt-10 text-sm text-white/90">

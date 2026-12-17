@@ -3,20 +3,29 @@ import type { Demande, ElementMedia } from '../../types'
 import { IconeLecture, IconeMedias } from '../Icones'
 import Visionneuse from '../Visionneuse'
 import VignetteVideo from '../VignetteVideo'
+import Chargement from '../Chargement'
 
 /** Tous les médias d'une demande, dans l'ordre (1er = couverture). */
 export const mediasDe = (d: Demande): ElementMedia[] => (d.urlMedia ? [{ url: d.urlMedia, type: d.typeMedia }, ...(d.galerie ?? [])] : [])
 
 function Miniature({ m, className = '' }: { m: ElementMedia; className?: string }) {
+  // Animation de chargement tant que la miniature n'est pas affichée.
+  const [pretPour, setPretPour] = useState<string | null>(null)
+  const pret = pretPour === m.url
+  const marquerPret = () => setPretPour(m.url)
   return m.type === 'video' ? (
     <>
-      <VignetteVideo src={m.url} className={`h-full w-full object-cover ${className}`} />
-      <span className="absolute inset-0 flex items-center justify-center text-white/90">
+      <VignetteVideo src={m.url} onPret={marquerPret} className={`h-full w-full object-cover ${className}`} />
+      <Chargement visible={!pret} petit />
+      <span className="absolute inset-0 z-[2] flex items-center justify-center text-white/90">
         <IconeLecture taille={14} />
       </span>
     </>
   ) : (
-    <img src={m.url} alt="" className={`h-full w-full object-cover ${className}`} />
+    <>
+      <img src={m.url} alt="" onLoad={marquerPret} onError={marquerPret} className={`h-full w-full object-cover ${className}`} />
+      <Chargement visible={!pret} petit />
+    </>
   )
 }
 
@@ -44,7 +53,7 @@ export default function MediasDemande({ d, tous = false }: { d: Demande; tous?: 
       >
         <Miniature m={medias[0]} className="transition-transform duration-500 group-hover/mini:scale-105" />
         {medias.length > 1 && (
-          <span className="absolute right-1.5 top-1.5 flex h-5 items-center gap-1 rounded-full border border-white/15 bg-[rgba(10,10,12,0.65)] px-1.5 font-jura text-[10px] font-bold text-white backdrop-blur-sm">
+          <span className="absolute right-1.5 top-1.5 z-[2] flex h-5 items-center gap-1 rounded-full border border-white/15 bg-[rgba(10,10,12,0.65)] px-1.5 font-jura text-[10px] font-bold text-white backdrop-blur-sm">
             <IconeMedias taille={11} />
             {medias.length}
           </span>

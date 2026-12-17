@@ -78,7 +78,16 @@ function vignette(src: string): Promise<string | null> {
   return p
 }
 
-export default function VignetteVideo({ src, className = '' }: { src: string; className?: string }) {
+export default function VignetteVideo({
+  src,
+  className = '',
+  onPret,
+}: {
+  src: string
+  className?: string
+  /** Appelé quand une image est visible (ou que le chargement a échoué) : l'animation peut s'arrêter. */
+  onPret?: () => void
+}) {
   const [image, setImage] = useState<string | null | undefined>(() => memoire.get(src))
 
   useEffect(() => {
@@ -94,7 +103,17 @@ export default function VignetteVideo({ src, className = '' }: { src: string; cl
     }
   }, [src])
 
-  if (image) return <img src={image} alt="" decoding="async" className={className} />
+  if (image) return <img src={image} alt="" decoding="async" onLoad={onPret} onError={onPret} className={className} />
   // En attendant la capture (ou si elle a échoué) : l'ancien lecteur, sans son.
-  return <video src={`${adresseVignette(src)}#t=0.1`} muted playsInline preload="metadata" className={className} />
+  return (
+    <video
+      src={`${adresseVignette(src)}#t=0.1`}
+      muted
+      playsInline
+      preload="metadata"
+      onLoadedData={onPret}
+      onError={onPret}
+      className={className}
+    />
+  )
 }

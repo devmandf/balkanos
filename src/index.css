@@ -292,6 +292,47 @@
   background: #fff;
   box-shadow: 0 0 0 3px rgba(227, 38, 47, 0.35);
 }
+/* Chargement d'une image / vidéo : fond sombre + reflet qui balaie + anneau qui tourne. */
+.chargement {
+  background: #121216;
+  overflow: hidden;
+}
+.chargement::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.06) 45%, rgba(227, 38, 47, 0.07) 55%, transparent 80%);
+  transform: translateX(-100%);
+  animation: chargement-reflet 1.6s ease-in-out infinite;
+}
+.chargement-anneau {
+  position: relative;
+  border-radius: 50%;
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.12);
+  border-top-color: var(--color-rouge);
+  filter: drop-shadow(0 0 6px rgba(227, 38, 47, 0.45));
+  animation: chargement-tour 0.8s linear infinite;
+}
+@keyframes chargement-reflet {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes chargement-tour {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chargement::before {
+    animation: none;
+  }
+  .chargement-anneau {
+    animation-duration: 1.6s;
+  }
+}
+
 /* Curseur de volume : identique sur tous les navigateurs.
    Partie remplie rouge, reste gris, petit rond blanc cerclé de rouge. */
 .curseur-volume {
