@@ -18,7 +18,9 @@ function capturer(src: string): Promise<string | null> {
     v.crossOrigin = 'anonymous'
     v.muted = true
     v.playsInline = true
-    v.preload = 'auto'
+    // « metadata » : on ne télécharge que le début, pour ne pas occuper la vidéo
+    // pendant qu'un lecteur l'ouvre en même temps.
+    v.preload = 'metadata'
     let fini = false
     const finir = (r: string | null) => {
       if (fini) return

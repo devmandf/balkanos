@@ -219,19 +219,46 @@ export default function MediaPlayer({
     return () => document.removeEventListener('fullscreenchange', changement)
   }, [])
 
-  // Démarrage selon les préférences. Si le navigateur refuse une lecture avec le son, on démarre sans le son.
+  // Lance la lecture. Si le navigateur refuse une lecture AVEC le son, on démarre sans le son
+  // (seulement dans ce cas : une lecture simplement interrompue ne coupe pas le son).
+  const lancer = useCallback(() => {
+    const v = video.current
+    if (!v) return
+    v.play().catch((err: DOMException) => {
+      if (err?.name !== 'NotAllowedError') return
+      v.muted = true
+      v.play().catch(() => {})
+    })
+  }, [])
+
+  // Démarrage selon les préférences.
   useEffect(() => {
     const v = video.current
     if (!v) return
     v.muted = sonCoupe
-    if (!lectureAuto) return
-    v.play().catch(() => {
-      v.muted = true
-      v.play().catch(() => {})
-    })
+    if (lectureAuto) lancer()
     // Uniquement à l'ouverture : changer une préférence ne relance pas la vidéo en cours.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Relance automatique : parfois le navigateur reste bloqué sans rien charger (0:00 / 0:00),
+  // par exemple quand la même vidéo est encore en cours de téléchargement ailleurs dans la page.
+  // Si rien n'est arrivé au bout de 4 s, on recharge la vidéo par une adresse « neuve » (jusqu'à 3 fois).
+  const [essai, setEssai] = useState(0)
+  useEffect(() => {
+    if (!estVideo || essai >= 3) return
+    const t = window.setTimeout(() => {
+      const v = video.current
+      if (v && v.readyState === 0) setEssai((n) => n + 1)
+    }, 4000)
+    return () => window.clearTimeout(t)
+  }, [estVideo, essai])
+
+  const adresseVideo = (() => {
+    const url = asset(src)
+    if (essai === 0 || !/^https?:/.test(url)) return url
+    return `${url}${url.includes('?') ? '&' : '?'}essai=${essai}`
+  })()
 
   // À l'ouverture, le lecteur prend le focus : les raccourcis clavier marchent tout de suite.
   useEffect(() => {
@@ -278,11 +305,15 @@ export default function MediaPlayer({
       {estVideo ? (
         <video
           ref={video}
-          src={asset(src)}
+          src={adresseVideo}
           poster={poster ? asset(poster) : undefined}
           playsInline
           preload="metadata"
           aria-label={titre}
+          onLoadedMetadata={() => {
+            // Après une relance automatique, la lecture reprend toute seule.
+            if (essai > 0 && lectureAuto && video.current?.paused) lancer()
+          }}
           onClick={clicVideo}
           onPlay={() => {
             setEnLecture(true)
