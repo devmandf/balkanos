@@ -51,6 +51,25 @@ export default function MediaPlayer({
   const cadre = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const piste = useRef<HTMLDivElement>(null)
+  const zoneVolume = useRef<HTMLDivElement>(null)
+
+  // Molette de la souris sur la zone du volume : monte / baisse le son (sans faire défiler la page).
+  useEffect(() => {
+    const zone = zoneVolume.current
+    if (!zone) return
+    const molette = (e: WheelEvent) => {
+      const v = video.current
+      if (!v) return
+      e.preventDefault()
+      const pas = e.deltaY < 0 ? 0.05 : -0.05
+      const actuel = v.muted ? 0 : v.volume
+      v.volume = Math.min(1, Math.max(0, Math.round((actuel + pas) * 20) / 20))
+      v.muted = v.volume === 0
+      montrer()
+    }
+    zone.addEventListener('wheel', molette, { passive: false })
+    return () => zone.removeEventListener('wheel', molette)
+  })
   const progression = useRef<HTMLDivElement>(null)
   const curseur = useRef<HTMLDivElement>(null)
   const minuterie = useRef(0)
@@ -371,6 +390,7 @@ export default function MediaPlayer({
 
               <span className="flex-1" />
 
+              <div ref={zoneVolume} title="Molette : régler le volume" className="flex items-center gap-1">
               <button type="button" onClick={basculerMuet} aria-label={muet ? 'Activer le son' : 'Couper le son'} aria-pressed={muet} className={boutonRond}>
                 {muet || volume === 0 ? <IconeMuet taille={20} /> : <IconeVolume taille={20} />}
               </button>
@@ -389,6 +409,7 @@ export default function MediaPlayer({
                 aria-label="Volume"
                 className="hidden h-1 w-[72px] cursor-pointer accent-white sm:block"
               />
+              </div>
               <button
                 type="button"
                 onClick={basculerPleinEcran}
