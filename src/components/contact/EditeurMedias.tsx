@@ -2,13 +2,14 @@ import { useRef, useState, type DragEvent } from 'react'
 import { FORMATS_ACCEPTES, verifierFichier } from '../../lib/fichiers'
 import { identifiant } from '../../lib/backend/types'
 import { MAX_IMAGES, MAX_VIDEOS, type ElementMedia, type MediaEdite } from '../../types'
+import { asset } from '../../lib/outils'
 import { IconeFermer, IconeLecture, IconePlus } from '../Icones'
 import { Visuel } from './Apercus'
 import Recadreur, { CADRAGE_DEPART, recadrer, type Cadrage } from './Recadreur'
 
 /**
  * Un média dans l'éditeur.
- * - Déjà en ligne : `url` seule (on peut le retirer ou le déplacer, pas le recadrer).
+ * - Déjà en ligne : `url` seule (on peut la retirer, la déplacer, ou la recadrer : elle est alors rechargée comme une nouvelle photo).
  * - Nouveau : `fichier` + `source` (la photo d'origine) + `cadrage`, recadré à la fin par `finaliser`.
  */
 export type ElementEditeur = MediaEdite & { id: string; source?: string; cadrage?: Cadrage }
@@ -49,6 +50,10 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
   const selecteur = useRef<HTMLInputElement>(null)
   const [actifId, setActifId] = useState<string | null>(null)
   const [survol, setSurvol] = useState(false)
+  const [chargement, setChargement] = useState(false)
+  // Vignette qu'on est en train de faire glisser pour changer l'ordre.
+  const glisse = useRef<string | null>(null)
+  const [cible, setCible] = useState<string | null>(null)
 
   const actif = elements.find((e) => e.id === actifId) ?? elements[0] ?? null
   const nbImages = elements.filter((e) => e.type === 'image').length
@@ -102,10 +107,34 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
     onErreur('')
   }
 
-  const enCouverture = (id: string) => {
+  /** Place le média `id` à la position `rang` (0 = miniature de la carte). */
+  const deplacer = (id: string, rang: number) => {
     const e = elements.find((x) => x.id === id)
     if (!e) return
-    onChange([e, ...elements.filter((x) => x.id !== id)])
+    const reste = elements.filter((x) => x.id !== id)
+    const n = Math.max(0, Math.min(rang, reste.length))
+    if (elements[n]?.id === id) return
+    onChange([...reste.slice(0, n), e, ...reste.slice(n)])
+  }
+
+  /** Photo déjà en ligne : on la recharge pour pouvoir la recadrer comme une nouvelle. */
+  const rendreRecadrable = async (id: string) => {
+    const e = elements.find((x) => x.id === id)
+    if (!e || e.type !== 'image') return
+    setChargement(true)
+    try {
+      const reponse = await fetch(asset(e.url))
+      if (!reponse.ok) throw new Error()
+      const blob = await reponse.blob()
+      const fichier = new File([blob], 'photo.jpg', { type: blob.type || 'image/jpeg' })
+      const source = URL.createObjectURL(fichier)
+      onChange(elements.map((x) => (x.id === id ? { ...x, url: source, fichier, source, cadrage: CADRAGE_DEPART } : x)))
+      onErreur('')
+    } catch {
+      onErreur('Impossible de charger cette photo pour la recadrer. Vérifiez votre connexion.')
+    } finally {
+      setChargement(false)
+    }
   }
 
   const changerCadrage = (c: Cadrage) => {
@@ -115,6 +144,7 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
 
   const depot = (e: DragEvent<HTMLElement>) => {
     e.preventDefault()
+    if (glisse.current) return // c'est une vignette qu'on déplace, pas un fichier
     setSurvol(false)
     void ajouter([...e.dataTransfer.files])
   }
@@ -180,6 +210,16 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
       ) : (
         <div className={`relative overflow-hidden rounded-2xl bg-black ${vertical ? 'mx-auto aspect-[9/16] h-[min(46dvh,420px)]' : 'aspect-video w-full'}`}>
           <Visuel src={actif.url} type={actif.type} ajuste="entier" />
+          {actif.type === 'image' && (
+            <button
+              type="button"
+              onClick={() => void rendreRecadrable(actif.id)}
+              disabled={chargement}
+              className="absolute bottom-3 left-3 h-8 rounded-lg border border-white/20 bg-[rgba(10,10,12,0.6)] px-3.5 text-[14px] font-medium text-white backdrop-blur-sm transition-colors hover:bg-[rgba(40,40,44,0.8)] disabled:opacity-60"
+            >
+              {chargement ? 'Chargement…' : 'Recadrer'}
+            </button>
+          )}
           {unSeul && (
             <button
               type="button"
@@ -197,18 +237,50 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
         <>
           <div className="flex items-center gap-2 overflow-x-auto pb-1 pl-0.5 pr-2 pt-2 [scrollbar-width:none]">
             {elements.map((e, i) => (
-              <div key={e.id} className="relative shrink-0">
+              <div
+                key={e.id}
+                draggable
+                onDragStart={(ev) => {
+                  glisse.current = e.id
+                  ev.dataTransfer.effectAllowed = 'move'
+                  ev.dataTransfer.setData('text/plain', e.id)
+                }}
+                onDragOver={(ev) => {
+                  if (!glisse.current) return
+                  ev.preventDefault()
+                  if (cible !== e.id) setCible(e.id)
+                }}
+                onDragLeave={() => setCible((c) => (c === e.id ? null : c))}
+                onDrop={(ev) => {
+                  if (!glisse.current) return
+                  ev.preventDefault()
+                  ev.stopPropagation()
+                  deplacer(glisse.current, i)
+                  setActifId(glisse.current)
+                  glisse.current = null
+                  setCible(null)
+                }}
+                onDragEnd={() => {
+                  glisse.current = null
+                  setCible(null)
+                }}
+                title="Glissez pour changer l'ordre"
+                className={`relative shrink-0 cursor-grab rounded-lg transition-transform active:cursor-grabbing ${cible === e.id ? 'scale-110' : ''}`}
+              >
                 <button
                   type="button"
                   onClick={() => setActifId(e.id)}
-                  aria-label={`Média ${i + 1}${i === 0 ? ' (couverture)' : ''}`}
+                  aria-label={`Média ${i + 1}${i === 0 ? ' (miniature)' : ''}`}
                   aria-pressed={e.id === actif.id}
                   className={`relative block h-11 w-16 overflow-hidden rounded-lg bg-black transition-[box-shadow] ${
                     e.id === actif.id ? 'shadow-[0_0_0_2px_var(--color-rouge)]' : 'shadow-[0_0_0_1px_rgba(255,255,255,0.15)] hover:shadow-[0_0_0_1px_rgba(255,255,255,0.4)]'
                   }`}
                 >
                   <Visuel src={e.url} type={e.type} ajuste="object-cover" />
-                  <span className="absolute bottom-0.5 left-1 font-jura text-[10px] font-bold text-white [text-shadow:0_0_4px_#000]">{i + 1}</span>
+                  <span className="absolute left-1 top-0.5 font-jura text-[10px] font-bold text-white [text-shadow:0_0_4px_#000]">{i + 1}</span>
+                  {i === 0 && elements.length > 1 && (
+                    <span className="absolute inset-x-0 bottom-0 bg-rouge/90 text-center text-[9px] font-semibold leading-[13px] text-white">Miniature</span>
+                  )}
                   {e.type === 'video' && (
                     <span className="absolute inset-0 flex items-center justify-center text-white/90">
                       <IconeLecture taille={14} />
@@ -236,14 +308,48 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
               </button>
             )}
           </div>
-          <div className="flex min-h-7 items-center justify-between gap-2 px-0.5">
+          <div className="flex min-h-7 flex-wrap items-center justify-between gap-2 px-0.5">
             <span className="font-jura text-[12px] tabular-nums text-gris">
               {nbImages}/{MAX_IMAGES} photos · {nbVideos}/{MAX_VIDEOS} vidéo
             </span>
-            {rang > 0 && (
-              <button type="button" onClick={() => enCouverture(actif.id)} className="h-7 rounded-lg px-2.5 text-[13px] font-medium text-gris transition-colors hover:bg-white/8 hover:text-white">
-                Mettre en 1ᵉʳ
-              </button>
+            {elements.length > 1 && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => deplacer(actif.id, rang - 1)}
+                  disabled={rang === 0}
+                  aria-label="Déplacer vers la gauche"
+                  title="Déplacer vers la gauche"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-gris transition-colors hover:bg-white/8 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deplacer(actif.id, rang + 1)}
+                  disabled={rang === elements.length - 1}
+                  aria-label="Déplacer vers la droite"
+                  title="Déplacer vers la droite"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-gris transition-colors hover:bg-white/8 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
+                {rang > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => deplacer(actif.id, 0)}
+                    className="h-7 rounded-lg border border-rouge/45 bg-rouge/15 px-2.5 text-[13px] font-medium text-white transition-colors hover:bg-rouge/30"
+                  >
+                    Choisir comme miniature
+                  </button>
+                ) : (
+                  <span className="px-2 text-[12px] font-medium text-rouge">Miniature de la carte</span>
+                )}
+              </div>
             )}
           </div>
         </>
