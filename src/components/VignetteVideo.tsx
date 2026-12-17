@@ -55,10 +55,20 @@ function capturer(src: string): Promise<string | null> {
   })
 }
 
+/*
+  Chrome / Opera ne laissent qu'UN téléchargement à la fois par adresse de vidéo :
+  si la miniature télécharge encore la vidéo quand on l'ouvre, le lecteur attend.
+  La miniature utilise donc sa propre adresse (« ?vignette »), et le lecteur n'attend plus.
+*/
+export function adresseVignette(src: string): string {
+  if (!/^https?:/.test(src)) return src
+  return `${src}${src.includes('?') ? '&' : '?'}vignette`
+}
+
 function vignette(src: string): Promise<string | null> {
   let p = enCours.get(src)
   if (!p) {
-    p = capturer(src).then((r) => {
+    p = capturer(adresseVignette(src)).then((r) => {
       memoire.set(src, r)
       enCours.delete(src)
       return r
@@ -86,5 +96,5 @@ export default function VignetteVideo({ src, className = '' }: { src: string; cl
 
   if (image) return <img src={image} alt="" decoding="async" className={className} />
   // En attendant la capture (ou si elle a échoué) : l'ancien lecteur, sans son.
-  return <video src={`${src}#t=0.1`} muted playsInline preload="metadata" className={className} />
+  return <video src={`${adresseVignette(src)}#t=0.1`} muted playsInline preload="metadata" className={className} />
 }

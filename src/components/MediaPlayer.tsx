@@ -243,14 +243,14 @@ export default function MediaPlayer({
 
   // Relance automatique : parfois le navigateur reste bloqué sans rien charger (0:00 / 0:00),
   // par exemple quand la même vidéo est encore en cours de téléchargement ailleurs dans la page.
-  // Si rien n'est arrivé au bout de 4 s, on recharge la vidéo par une adresse « neuve » (jusqu'à 3 fois).
+  // Si rien n'est arrivé au bout de 2 s, on recharge la vidéo par une adresse « neuve » (jusqu'à 3 fois).
   const [essai, setEssai] = useState(0)
   useEffect(() => {
     if (!estVideo || essai >= 3) return
     const t = window.setTimeout(() => {
       const v = video.current
       if (v && v.readyState === 0) setEssai((n) => n + 1)
-    }, 4000)
+    }, 2000)
     return () => window.clearTimeout(t)
   }, [estVideo, essai])
 
