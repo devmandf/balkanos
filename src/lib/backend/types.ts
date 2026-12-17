@@ -31,6 +31,12 @@ export interface Backend {
   /** Mode démo uniquement : entrer comme administratrice sans mot de passe. */
   connecterAdminDemo?(): Promise<void>
   deconnecter(): Promise<void>
+  /** Mot de passe oublié : envoie un e-mail avec un lien pour en choisir un nouveau. */
+  demanderNouveauMotDePasse(email: string): Promise<void>
+  /** Prévient quand la personne arrive par ce lien (elle doit alors choisir son nouveau mot de passe). */
+  ecouterRecuperation(rappel: () => void): () => void
+  /** Enregistre le nouveau mot de passe de la personne connectée par le lien. */
+  changerMotDePasse(motDePasse: string): Promise<void>
   majProfil(champs: { pseudo?: string; preferences?: Preferences }): Promise<Utilisateur>
 
   /* -------------------------------------------------------------- Demandes */

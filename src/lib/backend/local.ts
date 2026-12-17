@@ -202,6 +202,8 @@ function prevenir() {
   ecouteurs.forEach((rappel) => rappel(c ? versUtilisateur(c) : null))
 }
 
+const recuperations = new Set<() => void>()
+
 const parDateDesc = <T extends { date: string }>(a: T, b: T) => b.date.localeCompare(a.date)
 
 /* -------------------------------------------------------------- backend */
@@ -261,6 +263,29 @@ export function creerBackendLocal(): Backend {
     async deconnecter() {
       ecrire({ ...lire(), session: null })
       prevenir()
+    },
+
+    // Démo : aucun e-mail n'est envoyé ; on simule le clic sur le lien en ouvrant directement l'écran du nouveau mot de passe.
+    async demanderNouveauMotDePasse(email) {
+      const etat = lire()
+      const compte = etat.comptes.find((c) => c.email === email.trim().toLowerCase())
+      if (!compte) return // comme en vrai : on ne dit pas si l'adresse existe
+      ecrire({ ...etat, session: compte.id })
+      prevenir()
+      setTimeout(() => recuperations.forEach((r) => r()), 1200)
+    },
+
+    ecouterRecuperation(rappel) {
+      recuperations.add(rappel)
+      return () => recuperations.delete(rappel)
+    },
+
+    async changerMotDePasse(motDePasse) {
+      const etat = lire()
+      const moi = connecte(etat)
+      if (!moi) throw new Error('Le lien a expiré. Redemandez un e-mail « Mot de passe oublié ».')
+      moi.empreinte = await empreinte(motDePasse)
+      ecrire(etat)
     },
 
     async majProfil(champs) {

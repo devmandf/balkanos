@@ -23,6 +23,29 @@ export default function AuthPanel({ onSucces, intro, inscriptionDabord = false }
   const [pseudo, setPseudo] = useState('')
   const [message, setMessage] = useState<{ texte: string; erreur: boolean } | null>(null)
   const [attente, setAttente] = useState(false)
+  // « Mot de passe oublié » : on demande seulement l'e-mail.
+  const [oubli, setOubli] = useState(false)
+
+  const demanderLien = async (e: FormEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setMessage({ texte: 'Adresse e-mail incorrecte.', erreur: true })
+    setAttente(true)
+    setMessage(null)
+    try {
+      await backend.demanderNouveauMotDePasse(email)
+      setMessage({
+        texte: MODE_DEMO
+          ? 'Mode démo : aucun e-mail n’est envoyé, le lien est simulé. L’écran du nouveau mot de passe va s’ouvrir.'
+          : 'C’est envoyé. Si un compte existe avec cette adresse, vous allez recevoir un e-mail : ouvrez le lien qu’il contient pour choisir un nouveau mot de passe. Pensez à regarder dans les courriers indésirables.',
+        erreur: false,
+      })
+    } catch (err) {
+      setMessage({ texte: err instanceof Error ? err.message : 'Une erreur est survenue.', erreur: true })
+    } finally {
+      setAttente(false)
+    }
+  }
 
   const envoyer = async (e: FormEvent) => {
     e.preventDefault()
@@ -67,6 +90,44 @@ export default function AuthPanel({ onSucces, intro, inscriptionDabord = false }
     <div className="mx-auto w-full max-w-sm">
       {intro && <p className="mb-3 text-center text-[13px] leading-relaxed text-texte/80">{intro}</p>}
 
+      {oubli ? (
+        <form onSubmit={demanderLien} noValidate className="flex flex-col gap-3">
+          <div>
+            <p className="text-[15px] font-semibold text-white">Mot de passe oublié</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-gris">Écrivez l’e-mail de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.</p>
+          </div>
+          <div>
+            <label htmlFor={`${id}-email-oubli`} className="mb-1 block text-xs font-medium text-texte/85">
+              E-mail
+            </label>
+            <input id={`${id}-email-oubli`} className="champ" type="email" inputMode="email" value={email} maxLength={80} autoComplete="email" autoFocus onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          {message && (
+            <p role="alert" className={`text-xs font-medium leading-relaxed ${message.erreur ? 'text-[#ff6b72]' : 'text-white'}`}>
+              {message.texte}
+            </p>
+          )}
+          <button
+            type="submit"
+            data-spark
+            disabled={attente}
+            className="glare mt-1 h-11 rounded-xl bg-white text-sm font-semibold text-black shadow-[0_0_28px_-6px_rgba(255,255,255,0.55)] transition-[filter,opacity] duration-200 hover:brightness-110 disabled:opacity-60"
+          >
+            {attente ? 'Patientez…' : 'Recevoir le lien'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOubli(false)
+              setMessage(null)
+            }}
+            className="h-9 text-[13px] font-medium text-gris transition-colors hover:text-white"
+          >
+            Retour à la connexion
+          </button>
+        </form>
+      ) : (
+      <>
       <div role="group" aria-label="Connexion ou inscription" className="mb-4 flex rounded-lg border border-trait p-0.5">
         <button type="button" aria-pressed={!inscription} onClick={() => { setInscription(false); setMessage(null) }} className={onglet(!inscription)}>
           Se connecter
@@ -120,6 +181,18 @@ export default function AuthPanel({ onSucces, intro, inscriptionDabord = false }
               {voirMdp ? <IconeOeilBarre taille={20} /> : <IconeOeil taille={20} />}
             </button>
           </div>
+          {!inscription && (
+            <button
+              type="button"
+              onClick={() => {
+                setOubli(true)
+                setMessage(null)
+              }}
+              className="mt-1.5 text-[12px] font-medium text-gris underline-offset-2 transition-colors hover:text-white hover:underline"
+            >
+              Mot de passe oublié ?
+            </button>
+          )}
         </div>
 
         {message && (
@@ -137,8 +210,10 @@ export default function AuthPanel({ onSucces, intro, inscriptionDabord = false }
           {attente ? 'Patientez…' : inscription ? 'Créer mon compte' : 'Se connecter'}
         </button>
       </form>
+      </>
+      )}
 
-      {MODE_DEMO && (
+      {MODE_DEMO && !oubli && (
         <div className="mt-5 rounded-xl border border-trait bg-white/[0.03] p-3 text-center">
           <p className="text-[11px] leading-relaxed text-gris">
             Mode démo : les comptes sont enregistrés uniquement dans ce navigateur. Rien n'est envoyé sur Internet.

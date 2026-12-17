@@ -36,6 +36,9 @@ export const SUPABASE_ACTIF = Boolean(URL_PROJET && CLE_ANON && !URL_PROJET.incl
 
 const SEAU = 'medias'
 
+/** La page a été ouverte depuis le lien « Mot de passe oublié » de l'e-mail. */
+const ARRIVEE_PAR_LIEN = typeof window !== 'undefined' && /type=recovery/.test(window.location.hash + window.location.search)
+
 let promesse: Promise<SupabaseClient> | null = null
 /** La bibliothèque Supabase n'est téléchargée que si elle sert vraiment. */
 function client(): Promise<SupabaseClient> {
@@ -52,6 +55,8 @@ function messageAuth(brut: string): string {
   if (m.includes('not confirmed')) return "Confirmez d'abord votre adresse : ouvrez le lien reçu par e-mail."
   if (m.includes('password')) return 'Mot de passe trop court (8 caractères minimum).'
   if (m.includes('rate limit') || m.includes('too many')) return 'Trop de tentatives. Patientez quelques minutes.'
+  if (m.includes('security purposes')) return 'Patientez une minute avant de redemander un lien.'
+  if (m.includes('not authorized') || m.includes('smtp') || m.includes('sending')) return "L'envoi d'e-mails n'est pas encore disponible pour cette adresse. Réessayez plus tard."
   if (m.includes('valid email') || m.includes('invalid email')) return 'Adresse e-mail incorrecte.'
   return 'Une erreur est survenue. Réessayez dans un instant.'
 }
@@ -274,6 +279,43 @@ export function creerBackendSupabase(): Backend {
     async deconnecter() {
       const sb = await client()
       await sb.auth.signOut()
+    },
+
+    async demanderNouveauMotDePasse(email) {
+      const sb = await client()
+      const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin + import.meta.env.BASE_URL,
+      })
+      if (error) throw new Error(messageAuth(error.message))
+    },
+
+    ecouterRecuperation(rappel) {
+      // Arrivée par le lien de l'e-mail : l'adresse contient « type=recovery » (lu avant que Supabase ne l'efface).
+      if (ARRIVEE_PAR_LIEN) setTimeout(rappel, 0)
+      let arreter = () => {}
+      let annule = false
+      void client().then((sb) => {
+        if (annule) return
+        const { data } = sb.auth.onAuthStateChange((evenement) => {
+          if (evenement === 'PASSWORD_RECOVERY') setTimeout(rappel, 0)
+        })
+        arreter = () => data.subscription.unsubscribe()
+      })
+      return () => {
+        annule = true
+        arreter()
+      }
+    },
+
+    async changerMotDePasse(motDePasse) {
+      const sb = await client()
+      const { error } = await sb.auth.updateUser({ password: motDePasse })
+      if (error) {
+        const m = error.message.toLowerCase()
+        if (m.includes('different from the old')) throw new Error("Choisissez un mot de passe différent de l'ancien.")
+        if (m.includes('session')) throw new Error('Le lien a expiré. Redemandez un e-mail « Mot de passe oublié ».')
+        throw new Error(messageAuth(error.message))
+      }
     },
 
     async majProfil(champs) {

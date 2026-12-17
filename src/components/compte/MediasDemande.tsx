@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Demande, ElementMedia } from '../../types'
 import Galerie from '../Galerie'
-import { IconeLecture, IconeMedias } from '../Icones'
+import { enregistrerFichier, slug } from '../../lib/outils'
+import { IconeLecture, IconeMedias, IconeTelecharger } from '../Icones'
 import MediaPlayer from '../MediaPlayer'
 
 /** Tous les médias d'une demande, dans l'ordre (1er = couverture). */
@@ -75,6 +76,36 @@ export default function MediasDemande({ d, tous = false }: { d: Demande; tous?: 
   )
 }
 
+/** Télécharge le média affiché, en pleine qualité (tel qu'il est stocké sur le site). */
+function BoutonTelecharger({ m, nom }: { m: ElementMedia; nom: string }) {
+  const [etat, setEtat] = useState<'repos' | 'charge' | 'erreur'>('repos')
+  const telecharger = async () => {
+    setEtat('charge')
+    try {
+      const reponse = await fetch(m.url)
+      if (!reponse.ok) throw new Error()
+      const blob = await reponse.blob()
+      const extension = blob.type.split('/')[1]?.replace('jpeg', 'jpg') || (m.type === 'video' ? 'mp4' : 'jpg')
+      enregistrerFichier(blob, `${nom}.${extension}`)
+      setEtat('repos')
+    } catch {
+      setEtat('erreur')
+      setTimeout(() => setEtat('repos'), 2500)
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => void telecharger()}
+      disabled={etat === 'charge'}
+      className="absolute left-3 top-3 z-10 flex h-10 items-center gap-1.5 rounded-full border border-white/12 bg-[rgba(10,10,12,0.6)] px-3.5 text-[13px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-[rgba(40,40,44,0.8)] disabled:opacity-70"
+    >
+      <IconeTelecharger taille={15} />
+      {etat === 'charge' ? 'Téléchargement…' : etat === 'erreur' ? 'Échec, réessayez' : 'Télécharger'}
+    </button>
+  )
+}
+
 /** Les médias en grand, par-dessus la page : flèches, points, glisser, clavier ; Échap ou ✕ pour fermer. */
 function Visionneuse({ titre, medias, depart, onFermer }: { titre: string; medias: ElementMedia[]; depart: number | null; onFermer: () => void }) {
   useEffect(() => {
@@ -119,7 +150,12 @@ function Visionneuse({ titre, medias, depart, onFermer }: { titre: string; media
               nombre={medias.length}
               premier={depart}
               clavier={(i) => medias[i].type !== 'video'}
-              rendu={(i) => <MediaPlayer key={i} type={medias[i].type} src={medias[i].url} titre={titre} onFermer={onFermer} className="h-full w-full" />}
+              rendu={(i) => (
+                <div key={i} className="relative h-full w-full">
+                  <MediaPlayer type={medias[i].type} src={medias[i].url} titre={titre} onFermer={onFermer} className="h-full w-full" />
+                  <BoutonTelecharger m={medias[i]} nom={`balkanos-${slug(titre)}-${i + 1}`} />
+                </div>
+              )}
               className="aspect-video max-h-[78dvh] w-full"
             />
             <p className="truncate border-t border-trait px-4 py-2.5 text-[13px] font-semibold text-white">

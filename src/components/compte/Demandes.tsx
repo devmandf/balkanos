@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LIMITES, NOM_SITE, OPERATEURS } from '../../config'
 import { backend } from '../../lib/backend'
-import { NOM_FORMULE, dateCourte, enregistrerFichier, lienPropre, prix, slug, tarif } from '../../lib/outils'
+import { NOM_FORMULE, dateCourte, lienPropre, prix, tarif } from '../../lib/outils'
 import { useNavigation } from '../../lib/session'
 import { MAX_EPINGLES, type Demande, type Statut } from '../../types'
 import EditeurMedias, { depuisDemande, finaliser, type ElementEditeur } from '../contact/EditeurMedias'
@@ -9,7 +9,7 @@ import { FORMAT_CARTE, FORMAT_PUB } from '../contact/Recadreur'
 import MaintenirPourConfirmer from '../MaintenirPourConfirmer'
 import BoutonActualiser from './BoutonActualiser'
 import MediasDemande from './MediasDemande'
-import { IconeCoche, IconeCorbeille, IconeCrayon, IconeFermer, IconeHorloge, IconeOeil, IconePunaise, IconeTelecharger } from '../Icones'
+import { IconeCoche, IconeCorbeille, IconeCrayon, IconeFermer, IconeHorloge, IconeOeil, IconePunaise } from '../Icones'
 
 const JOUR = 24 * 60 * 60 * 1000
 
@@ -277,17 +277,6 @@ export function DemandesRecues() {
     }
   }
 
-  const telecharger = (d: Demande) =>
-    agir(
-      d.id,
-      async () => {
-        const blob = await backend.telechargerMedia(d)
-        const extension = blob.type.split('/')[1]?.replace('jpeg', 'jpg') || (d.typeMedia === 'video' ? 'mp4' : 'jpg')
-        enregistrerFichier(blob, `balkanos-${slug(d.titre)}.${extension}`)
-      },
-      false,
-    )
-
   const dansFiltre = (d: Demande, f: Filtre) => f === 'toutes' || (f === 'epingles' ? d.epingle : d.statut === f)
   const compte = (f: Filtre) => (demandes ?? []).filter((d) => dansFiltre(d, f)).length
   const visibles = (demandes ?? []).filter((d) => dansFiltre(d, filtre))
@@ -514,10 +503,6 @@ export function DemandesRecues() {
                     </button>
                   )}
                   <span className="flex-1" />
-                  <button type="button" disabled={occupe === d.id} onClick={() => void telecharger(d)} className={boutonSecondaire}>
-                    <IconeTelecharger taille={14} />
-                    Télécharger {d.typeMedia === 'video' ? 'la vidéo' : "l'image"}
-                  </button>
                   <button
                     type="button"
                     disabled={occupe === d.id}

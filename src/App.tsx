@@ -9,6 +9,7 @@ import SideNav from './components/SideNav'
 import ClickSpark from './components/bits/ClickSpark'
 import Noise from './components/bits/Noise'
 import Compte from './components/compte/Compte'
+import NouveauMotDePasse from './components/compte/NouveauMotDePasse'
 import Contact from './components/contact/Contact'
 import { DEMO_EN_LOCAL } from './config'
 import actusDemo from './data/actus.json'
@@ -173,6 +174,10 @@ function Site() {
 
           <Footer delai={0.85} />
         </div>
+
+        {/* Arrivée par le lien « Mot de passe oublié » : choisir le nouveau mot de passe. */}
+        <NouveauMotDePasse />
+
       </MotionConfig>
     </ContexteNavigation.Provider>
   )
