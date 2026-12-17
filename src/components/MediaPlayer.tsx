@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ToucheReact, type PointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ToucheReact, type PointerEvent, type CSSProperties } from 'react'
 import type { TypeMedia } from '../types'
 import { asset, duree } from '../lib/outils'
 import {
@@ -407,7 +407,8 @@ export default function MediaPlayer({
                   v.muted = v.volume === 0
                 }}
                 aria-label="Volume"
-                className="hidden h-1 w-[72px] cursor-pointer accent-white sm:block"
+                style={{ '--rempli': `${(muet ? 0 : volume) * 100}%` } as CSSProperties}
+                className="curseur-volume hidden w-[72px] sm:block"
               />
               </div>
               <button

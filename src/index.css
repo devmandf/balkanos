@@ -292,6 +292,66 @@
   background: #fff;
   box-shadow: 0 0 0 3px rgba(227, 38, 47, 0.35);
 }
+/* Curseur de volume : identique sur tous les navigateurs.
+   Partie remplie rouge, reste gris, petit rond blanc cerclé de rouge. */
+.curseur-volume {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+.curseur-volume:focus {
+  outline: none;
+}
+.curseur-volume::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--color-rouge) var(--rempli, 0%),
+    rgba(255, 255, 255, 0.25) var(--rempli, 0%)
+  );
+}
+.curseur-volume::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+}
+.curseur-volume::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-rouge);
+}
+.curseur-volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 2px solid var(--color-rouge);
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.curseur-volume::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-rouge);
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.curseur-volume:hover::-webkit-slider-thumb,
+.curseur-volume:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.curseur-volume:hover::-moz-range-thumb,
+.curseur-volume:focus-visible::-moz-range-thumb {
+  transform: scale(1.2);
+}
+
 .curseur-rouge::-moz-range-thumb {
   width: 18px;
   height: 18px;
