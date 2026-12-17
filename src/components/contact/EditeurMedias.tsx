@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react'
-import { FORMATS_ACCEPTES, verifierFichier } from '../../lib/fichiers'
+import { FORMATS_ACCEPTES, TEXTE_POIDS, verifierFichier } from '../../lib/fichiers'
 import { identifiant } from '../../lib/backend/types'
 import { MAX_IMAGES, MAX_VIDEOS, type ElementMedia, type MediaEdite } from '../../types'
 import { asset } from '../../lib/outils'
@@ -185,6 +185,7 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
           <IconePlus taille={46} className="text-white/70" />
           <span className="fit:hidden">Toucher ici</span>
           <span className="hidden fit:inline">Cliquer ici</span>
+          <span className="font-jura text-[12px] text-gris/80">{TEXTE_POIDS}</span>
         </button>
       </>
     )
@@ -311,6 +312,7 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
           <div className="flex min-h-7 flex-wrap items-center justify-between gap-2 px-0.5">
             <span className="font-jura text-[12px] tabular-nums text-gris">
               {nbImages}/{MAX_IMAGES} photos · {nbVideos}/{MAX_VIDEOS} vidéo
+              <span className="text-gris/70"> · {TEXTE_POIDS}</span>
             </span>
             {elements.length > 1 && (
               <div className="flex items-center gap-1">

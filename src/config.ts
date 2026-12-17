@@ -84,9 +84,9 @@ export const OPERATEURS: Operateur[] = [
 
 export const LIMITES = {
   /** Taille maximale d'une image, en Mo. */
-  imageMo: 10,
+  imageMo: 3,
   /** Taille maximale d'une vidéo, en Mo. */
-  videoMo: 50,
+  videoMo: 15,
   /** Durée maximale d'une vidéo, en secondes. */
   videoSecondes: 60,
   /** Longueur maximale du titre. */
