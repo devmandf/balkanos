@@ -67,6 +67,15 @@
       0 18px 40px -20px rgb(0 0 0 / 0.95);
   }
 
+  /* Fond autour d'un média affiché en entier (au lieu du noir) : la surface du site,
+     éclairée au centre comme sous un projecteur, avec un très léger reflet rouge en bas. */
+  .fond-media {
+    background:
+      radial-gradient(60% 55% at 50% 42%, rgb(255 255 255 / 0.07), transparent 72%),
+      radial-gradient(45% 30% at 50% 100%, rgb(227 38 47 / 0.09), transparent 75%),
+      linear-gradient(180deg, var(--color-surface-haut) 0%, var(--color-surface-bas) 100%);
+  }
+
   /* Pilule noire en relief : boutons. */
   .pilule {
     background: linear-gradient(180deg, #222226 0%, #121214 100%);

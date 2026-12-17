@@ -249,7 +249,7 @@ export default function MediaPlayer({
         if (e.pointerType === 'mouse' && v && !v.paused) setVisibles(false)
       }}
       onFocus={montrer}
-      className={`relative flex items-center justify-center overflow-hidden bg-black outline-none ${
+      className={`relative flex items-center justify-center overflow-hidden fond-media outline-none ${
         estVideo && !visibles ? 'cursor-none' : ''
       } ${className}`}
     >

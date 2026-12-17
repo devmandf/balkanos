@@ -8,6 +8,8 @@ type Props = {
   /** Les flèches du clavier changent de média (faux sur une vidéo : elles servent à avancer / reculer). */
   clavier?: (i: number) => boolean
   className?: string
+  /** Média affiché en premier (0 = la couverture). */
+  premier?: number
 }
 
 const fleche =
@@ -17,8 +19,8 @@ const fleche =
  * Faire défiler les médias d'une publication : flèches ‹ ›, glisser du doigt, flèches du clavier.
  * Les points en haut montrent où l'on est (le point rouge = le média affiché).
  */
-export default function Galerie({ nombre, rendu, clavier = () => true, className = '' }: Props) {
-  const [[i, sens], setPosition] = useState<[number, number]>([0, 0])
+export default function Galerie({ nombre, rendu, clavier = () => true, className = '', premier = 0 }: Props) {
+  const [[i, sens], setPosition] = useState<[number, number]>([Math.min(Math.max(premier, 0), Math.max(nombre - 1, 0)), 0])
   const depart = useRef<{ x: number; y: number } | null>(null)
 
   const aller = (n: number) => {
@@ -44,7 +46,7 @@ export default function Galerie({ nombre, rendu, clavier = () => true, className
     return () => window.removeEventListener('keydown', touche)
   }, [nombre])
 
-  if (nombre < 2) return <div className={`relative overflow-hidden bg-black ${className}`}>{rendu(0)}</div>
+  if (nombre < 2) return <div className={`relative overflow-hidden fond-media ${className}`}>{rendu(0)}</div>
 
   // Glisser du doigt (pas sur les commandes de la vidéo).
   const appui = (e: PointerEvent<HTMLDivElement>) => {
@@ -60,7 +62,7 @@ export default function Galerie({ nombre, rendu, clavier = () => true, className
   }
 
   return (
-    <div onPointerDown={appui} onPointerUp={lacher} onPointerCancel={() => (depart.current = null)} className={`relative overflow-hidden bg-black ${className}`}>
+    <div onPointerDown={appui} onPointerUp={lacher} onPointerCancel={() => (depart.current = null)} className={`relative overflow-hidden fond-media ${className}`}>
       <AnimatePresence initial={false} custom={sens} mode="popLayout">
         <motion.div
           key={i}

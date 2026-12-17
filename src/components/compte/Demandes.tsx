@@ -8,6 +8,7 @@ import EditeurMedias, { depuisDemande, finaliser, type ElementEditeur } from '..
 import { FORMAT_CARTE, FORMAT_PUB } from '../contact/Recadreur'
 import MaintenirPourConfirmer from '../MaintenirPourConfirmer'
 import BoutonActualiser from './BoutonActualiser'
+import MediasDemande from './MediasDemande'
 import { IconeCoche, IconeCorbeille, IconeCrayon, IconeFermer, IconeHorloge, IconeOeil, IconePunaise, IconeTelecharger } from '../Icones'
 
 const JOUR = 24 * 60 * 60 * 1000
@@ -41,18 +42,6 @@ function echeance(d: Demande): string | null {
   if (directe(d)) return 'En ligne (sans date de fin)'
   const fin = new Date(d.datePublication).getTime() + tarif(d.formule).jours * JOUR
   return fin > Date.now() ? `En ligne jusqu'au ${dateCourte(new Date(fin).toISOString())}` : 'Affichage terminé'
-}
-
-function Vignette({ d, lecture = false }: { d: Demande; lecture?: boolean }) {
-  return (
-    <span className={`block shrink-0 overflow-hidden rounded-lg bg-black ${lecture ? 'h-28 w-full sm:w-44' : 'h-16 w-24'}`}>
-      {!d.urlMedia ? null : d.typeMedia === 'video' ? (
-        <video src={d.urlMedia} controls={lecture} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-      ) : (
-        <img src={d.urlMedia} alt="" className="h-full w-full object-cover" />
-      )}
-    </span>
-  )
 }
 
 function useDemandes(charge: () => Promise<Demande[]>) {
@@ -181,7 +170,7 @@ export function MesDemandes() {
         {demandes?.map((d) => (
           <li key={d.id} className={`rounded-xl border border-trait bg-white/[0.025] p-3 transition-opacity ${occupe === d.id ? 'opacity-60' : ''}`}>
             <div className="flex gap-3">
-              <Vignette d={d} />
+              <MediasDemande d={d} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <TitreDemande d={d} />
@@ -344,7 +333,7 @@ export function DemandesRecues() {
         {visibles.map((d) => (
           <li key={d.id} className={`rounded-xl border border-trait bg-white/[0.025] p-3 transition-opacity ${occupe === d.id ? 'opacity-60' : ''}`}>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Vignette d={d} lecture />
+              <MediasDemande d={d} tous />
 
               <div className="min-w-0 flex-1 text-xs leading-relaxed text-texte/80">
                 <div className="flex flex-wrap items-start justify-between gap-2">
