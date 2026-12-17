@@ -45,14 +45,36 @@ function Site() {
   // Première arrivée sur la page : apparition en cascade (header → nav → cartes → pub → footer).
   const [arrivee, setArrivee] = useState(true)
 
-  const rafraichir = useCallback(() => {
-    backend
-      .contenusPublies()
-      .then(setPublies)
-      .catch(() => {})
+  // Recharge les contenus publiés. Renvoie la liste à jour (ou null si le réseau a échoué).
+  // Si rien n'a changé, la grille n'est pas redessinée.
+  const charger = useCallback(async () => {
+    try {
+      const frais = await backend.contenusPublies()
+      setPublies((avant) => (JSON.stringify(avant) === JSON.stringify(frais) ? avant : frais))
+      return frais
+    } catch {
+      return null
+    }
   }, [])
+  const rafraichir = useCallback(() => void charger(), [charger])
 
   useEffect(rafraichir, [rafraichir])
+
+  // Toujours à jour, sans F5 : on recharge quand on revient sur l'onglet, et toutes les 60 s
+  // tant que la page est visible (une validation par l'admin apparaît donc toute seule).
+  useEffect(() => {
+    const auRetour = () => {
+      if (document.visibilityState === 'visible') rafraichir()
+    }
+    document.addEventListener('visibilitychange', auRetour)
+    window.addEventListener('focus', auRetour)
+    const t = window.setInterval(auRetour, 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', auRetour)
+      window.removeEventListener('focus', auRetour)
+      window.clearInterval(t)
+    }
+  }, [rafraichir])
 
   // Médias : TOUTES les images et vidéos publiées (8 épinglés en haut, puis les autres par pages).
   const medias = useMemo(
@@ -65,12 +87,16 @@ function Site() {
     [publies],
   )
 
-  const aller = useCallback((s: Section) => {
-    setOuvert(null)
-    setAOuvrir(null)
-    setArrivee(false)
-    setSection(s)
-  }, [])
+  const aller = useCallback(
+    (s: Section) => {
+      setOuvert(null)
+      setAOuvrir(null)
+      setArrivee(false)
+      setSection(s)
+      if (s === 'medias') rafraichir()
+    },
+    [rafraichir],
+  )
 
   const fermer = useCallback(() => setOuvert(null), [])
 
@@ -83,25 +109,28 @@ function Site() {
     setSection('medias')
     setCleAccueil((n) => n + 1)
     window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+    rafraichir()
+  }, [rafraichir])
 
   // Publication à ouvrir dès que la page Medias est en place (sinon sa carte, qui apparaît après,
   // reprendrait la place de la vue agrandie pendant l'animation).
   const [aOuvrir, setAOuvrir] = useState<Media | null>(null)
   const voirPublication = useCallback(
-    (idDemande: string) => {
-      const m = medias.find((x) => x.id === `pub-${idDemande}`)
-      if (!m) return false
+    async (idDemande: string) => {
+      const id = `pub-${idDemande}`
+      // On part tout de suite vers la page Medias…
+      setOuvert(null)
+      setAOuvrir(null)
       setArrivee(false)
+      setSection('medias')
       window.scrollTo({ top: 0 })
-      if (section === 'medias') setOuvert(m)
-      else {
-        setAOuvrir(m)
-        setSection('medias')
-      }
-      return true
+      // …et on va chercher la liste À JOUR avant d'ouvrir (une validation toute récente y est donc).
+      const frais = await charger()
+      const m = (frais?.medias ?? medias).find((x) => x.id === id)
+      if (m) setAOuvrir(m)
+      return !!m
     },
-    [medias, section],
+    [charger, medias],
   )
   useEffect(() => {
     if (!aOuvrir || section !== 'medias') return

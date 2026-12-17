@@ -62,8 +62,9 @@ type Navigation = {
   pub: PubPubliee | null
   /** Recharge les contenus publiés (après une validation par l'admin, par exemple). */
   rafraichir: () => void
-  /** Ouvre une publication en ligne (identifiant de sa demande). Faux si elle n'est pas sur le site. */
-  voirPublication: (idDemande: string) => boolean
+  /** Va sur la page Medias, recharge la liste à jour, puis ouvre la publication (identifiant de sa demande).
+      Faux si elle n'est pas (ou plus) sur le site. */
+  voirPublication: (idDemande: string) => Promise<boolean>
   /** Retour à l'accueil : page Medias, tout refermé, en haut de la page. */
   accueil: () => void
 }

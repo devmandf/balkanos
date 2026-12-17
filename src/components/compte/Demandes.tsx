@@ -78,7 +78,8 @@ const boutonSecondaire =
 function useVoir() {
   const { voirPublication, accueil } = useNavigation()
   return (d: Demande) => {
-    if (d.formule === 'publicite' || !voirPublication(d.id)) accueil()
+    if (d.formule === 'publicite') accueil()
+    else void voirPublication(d.id)
   }
 }
 
