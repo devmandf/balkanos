@@ -37,9 +37,10 @@ export default function NewsCard({ media, index, delaiBase = 0, onOuvrir, limite
       className={`surface spotlight group/carte relative flex min-h-0 min-w-0 flex-col overflow-hidden text-left ${limiterA9 ? 'lg:max-xl:nth-[n+10]:hidden' : ''}`}
     >
       {/* Vignette */}
-      {/* Le média est affiché EN ENTIER (jamais rogné) ; les bords vides sont remplis par une copie floue. */}
+      {/* Vidéo : elle remplit tout le cadre, sans fond flou.
+          Image : affichée EN ENTIER (jamais rognée) ; les bords vides sont remplis par une copie floue. */}
       <span className="relative block aspect-video w-full overflow-hidden bg-black fit:aspect-auto fit:min-h-0 fit:flex-1">
-        {[true, false].map((fond) =>
+        {(estVideo ? [false] : [true, false]).map((fond) =>
           estVideo && !media.poster ? (
             <video
               key={String(fond)}
@@ -51,7 +52,7 @@ export default function NewsCard({ media, index, delaiBase = 0, onOuvrir, limite
               className={
                 fond
                   ? 'absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl'
-                  : 'absolute inset-0 h-full w-full object-contain transition-transform duration-500 ease-out group-hover/carte:scale-[1.06]'
+                  : `absolute inset-0 h-full w-full ${estVideo ? 'object-cover' : 'object-contain'} transition-transform duration-500 ease-out group-hover/carte:scale-[1.06]`
               }
             />
           ) : (
@@ -63,7 +64,7 @@ export default function NewsCard({ media, index, delaiBase = 0, onOuvrir, limite
               className={
                 fond
                   ? 'absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl'
-                  : 'absolute inset-0 h-full w-full object-contain transition-transform duration-500 ease-out group-hover/carte:scale-[1.06]'
+                  : `absolute inset-0 h-full w-full ${estVideo ? 'object-cover' : 'object-contain'} transition-transform duration-500 ease-out group-hover/carte:scale-[1.06]`
               }
             />
           ),
