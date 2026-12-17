@@ -24,6 +24,8 @@ type Props = {
   sonCoupe?: boolean
   /** Affiche le bouton ✕ et active la touche Échap. */
   onFermer?: () => void
+  /** Image : un clic l'ouvre en grand (visionneuse). */
+  onAgrandir?: () => void
   className?: string
 }
 
@@ -43,6 +45,7 @@ export default function MediaPlayer({
   lectureAuto = true,
   sonCoupe = false,
   onFermer,
+  onAgrandir,
   className = '',
 }: Props) {
   const cadre = useRef<HTMLDivElement>(null)
@@ -283,7 +286,20 @@ export default function MediaPlayer({
           className="h-full w-full object-contain"
         />
       ) : (
-        <img src={asset(src)} alt={titre} className="h-full w-full object-contain" />
+        <img
+          src={asset(src)}
+          alt={titre}
+          {...(onAgrandir && {
+            role: 'button',
+            tabIndex: 0,
+            title: 'Voir en grand',
+            onClick: onAgrandir,
+            onKeyDown: (e: ToucheReact<HTMLImageElement>) => {
+              if (e.key === 'Enter') onAgrandir()
+            },
+          })}
+          className={`h-full w-full object-contain ${onAgrandir ? 'cursor-zoom-in' : ''}`}
+        />
       )}
 
       {!estVideo && legende && (

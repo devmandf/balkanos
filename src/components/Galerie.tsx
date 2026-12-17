@@ -22,6 +22,9 @@ const fleche =
 export default function Galerie({ nombre, rendu, clavier = () => true, className = '', premier = 0 }: Props) {
   const [[i, sens], setPosition] = useState<[number, number]>([Math.min(Math.max(premier, 0), Math.max(nombre - 1, 0)), 0])
   const depart = useRef<{ x: number; y: number } | null>(null)
+  const racine = useRef<HTMLDivElement>(null)
+  // Après un glissé du doigt, on n'ouvre pas l'image en grand.
+  const aGlisse = useRef(false)
 
   const aller = (n: number) => {
     if (nombre < 2) return
@@ -39,6 +42,10 @@ export default function Galerie({ nombre, rendu, clavier = () => true, className
       if (cible && (['INPUT', 'TEXTAREA', 'SELECT'].includes(cible.tagName) || cible.isContentEditable)) return
       const { aller: va, i: ici, clavier: permis } = dernier.current
       if (!permis(ici)) return
+      // Une fenêtre est ouverte par-dessus (ex. la visionneuse) : c'est elle qui reçoit les flèches.
+      const fenetres = document.querySelectorAll('[aria-modal="true"]')
+      const dessus = fenetres[fenetres.length - 1]
+      if (dessus && racine.current && !dessus.contains(racine.current)) return
       if (e.key === 'ArrowLeft') va(ici - 1)
       else if (e.key === 'ArrowRight') va(ici + 1)
     }
@@ -58,11 +65,23 @@ export default function Galerie({ nombre, rendu, clavier = () => true, className
     depart.current = null
     if (!d) return
     const dx = e.clientX - d.x
+    aGlisse.current = Math.abs(dx) > 10
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - d.y) * 1.5) aller(dx < 0 ? i + 1 : i - 1)
   }
 
   return (
-    <div onPointerDown={appui} onPointerUp={lacher} onPointerCancel={() => (depart.current = null)} className={`relative overflow-hidden fond-media ${className}`}>
+    <div
+      ref={racine}
+      onPointerDown={appui}
+      onPointerUp={lacher}
+      onPointerCancel={() => (depart.current = null)}
+      onClickCapture={(e) => {
+        if (!aGlisse.current) return
+        aGlisse.current = false
+        e.stopPropagation()
+      }}
+      className={`relative overflow-hidden fond-media ${className}`}
+    >
       <AnimatePresence initial={false} custom={sens} mode="popLayout">
         <motion.div
           key={i}
