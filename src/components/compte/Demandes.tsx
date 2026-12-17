@@ -103,12 +103,9 @@ function TitreDemande({ d }: { d: Demande }) {
       type="button"
       onClick={() => voir(d)}
       title={d.formule === 'publicite' ? 'Voir la publicité sur le site' : 'Ouvrir la publication'}
-      className={`${classe} group/titre underline decoration-white/25 decoration-1 underline-offset-4 transition-[text-decoration-color,text-shadow] duration-300 hover:decoration-rouge hover:lueur`}
+      className={`${classe} transition-[text-shadow] duration-300 hover:lueur`}
     >
       {d.titre}
-      <span aria-hidden className="ml-1.5 inline-block text-rouge transition-transform duration-300 group-hover/titre:translate-x-0.5">
-        ↗
-      </span>
     </button>
   )
 }

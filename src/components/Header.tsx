@@ -34,7 +34,7 @@ export default function Header() {
             title="Accueil"
             className="group/logo flex h-full items-center gap-3 rounded-lg px-1 transition-[filter] duration-300 hover:brightness-125 focus-visible:outline-offset-4 md:gap-4"
           >
-          <span className="relative aspect-square h-[70%] transition-transform duration-300 group-hover/logo:scale-105 group-active/logo:scale-95">
+          <span className="relative aspect-square h-[70%]">
             {/* Halo rose très doux derrière le globe (rien sur le globe lui-même). */}
             <span aria-hidden className="halo-logo absolute -inset-[22%] rounded-full bg-[#D3779A]/25 blur-[10px]" />
             <img
