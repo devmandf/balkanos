@@ -8,7 +8,7 @@ import EditeurMedias, { depuisDemande, finaliser, type ElementEditeur } from '..
 import { FORMAT_CARTE, FORMAT_PUB } from '../contact/Recadreur'
 import MaintenirPourConfirmer from '../MaintenirPourConfirmer'
 import BoutonActualiser from './BoutonActualiser'
-import { IconeCoche, IconeCorbeille, IconeCrayon, IconeFermer, IconeHorloge, IconePunaise, IconeTelecharger } from '../Icones'
+import { IconeCoche, IconeCorbeille, IconeCrayon, IconeFermer, IconeHorloge, IconeOeil, IconePunaise, IconeTelecharger } from '../Icones'
 
 const JOUR = 24 * 60 * 60 * 1000
 
@@ -85,6 +85,51 @@ const chargerToutes = () => backend.toutesLesDemandes()
 const boutonSecondaire =
   'pilule flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-texte transition-[color,text-shadow] duration-300 hover:lueur'
 
+/** Une demande en ligne s'ouvre sur le site (publication : la carte ouverte ; publicité : l'accueil, où elle s'affiche). */
+function useVoir() {
+  const { voirPublication, accueil } = useNavigation()
+  return (d: Demande) => {
+    if (d.formule === 'publicite' || !voirPublication(d.id)) accueil()
+  }
+}
+
+/** Le titre : cliquable quand la demande est en ligne. */
+function TitreDemande({ d }: { d: Demande }) {
+  const voir = useVoir()
+  const classe = 'min-w-0 text-left text-sm font-semibold leading-snug text-white [overflow-wrap:anywhere]'
+  if (d.statut !== 'publie') return <p className={classe}>{d.titre}</p>
+  return (
+    <button
+      type="button"
+      onClick={() => voir(d)}
+      title={d.formule === 'publicite' ? 'Voir la publicité sur le site' : 'Ouvrir la publication'}
+      className={`${classe} group/titre underline decoration-white/25 decoration-1 underline-offset-4 transition-[text-decoration-color,text-shadow] duration-300 hover:decoration-rouge hover:lueur`}
+    >
+      {d.titre}
+      <span aria-hidden className="ml-1.5 inline-block text-rouge transition-transform duration-300 group-hover/titre:translate-x-0.5">
+        ↗
+      </span>
+    </button>
+  )
+}
+
+/** Bouton « Voir la publication » (ou « Voir la publicité »), seulement quand c'est en ligne. */
+function BoutonVoir({ d }: { d: Demande }) {
+  const voir = useVoir()
+  if (d.statut !== 'publie') return null
+  return (
+    <button
+      type="button"
+      data-spark
+      onClick={() => voir(d)}
+      className="flex h-9 items-center gap-1.5 rounded-lg border border-[#2ecc71]/60 bg-[#2ecc71]/10 px-3 text-xs font-semibold text-[#4ee08a] transition-colors hover:bg-[#2ecc71]/20"
+    >
+      <IconeOeil taille={14} />
+      {d.formule === 'publicite' ? 'Voir la publicité' : 'Voir la publication'}
+    </button>
+  )
+}
+
 /* ================================================================ Membre */
 
 /** Tableau de bord du membre : où en est chaque demande. */
@@ -142,7 +187,7 @@ export function MesDemandes() {
               <Vignette d={d} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className="min-w-0 text-sm font-semibold leading-snug text-white [overflow-wrap:anywhere]">{d.titre}</p>
+                  <TitreDemande d={d} />
                   <BadgeStatut d={d} />
                 </div>
                 {d.description && <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-texte/80 [overflow-wrap:anywhere]">{d.description}</p>}
@@ -179,6 +224,7 @@ export function MesDemandes() {
               </div>
             ) : (
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-trait pt-3">
+                <BoutonVoir d={d} />
                 <button
                   type="button"
                   disabled={occupe === d.id}
@@ -305,7 +351,7 @@ export function DemandesRecues() {
 
               <div className="min-w-0 flex-1 text-xs leading-relaxed text-texte/80">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className="min-w-0 text-sm font-semibold leading-snug text-white [overflow-wrap:anywhere]">{d.titre}</p>
+                  <TitreDemande d={d} />
                   <span className="flex shrink-0 gap-1.5">
                     {d.epingle && (
                       <span className="inline-flex h-6 items-center gap-1 rounded-full border border-rouge/70 px-2.5 text-[11px] font-semibold text-white">
@@ -432,6 +478,7 @@ export function DemandesRecues() {
                 </>
               ) : (
                 <>
+                  <BoutonVoir d={d} />
                   {d.statut !== 'publie' && (
                     <button
                       type="button"

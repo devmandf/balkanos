@@ -62,6 +62,10 @@ type Navigation = {
   pub: PubPubliee | null
   /** Recharge les contenus publiés (après une validation par l'admin, par exemple). */
   rafraichir: () => void
+  /** Ouvre une publication en ligne (identifiant de sa demande). Faux si elle n'est pas sur le site. */
+  voirPublication: (idDemande: string) => boolean
+  /** Retour à l'accueil : page Medias, tout refermé, en haut de la page. */
+  accueil: () => void
 }
 
 export const ContexteNavigation = createContext<Navigation | null>(null)

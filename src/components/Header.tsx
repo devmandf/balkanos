@@ -6,7 +6,7 @@ import DecryptedText from './bits/DecryptedText'
 import { IconeCompte } from './Icones'
 
 export default function Header() {
-  const { section, aller } = useNavigation()
+  const { section, aller, accueil } = useNavigation()
   const { utilisateur } = useSession()
   const actif = section === 'compte'
 
@@ -25,8 +25,16 @@ export default function Header() {
           </span>
         )}
 
-        <h1 className="flex h-full items-center gap-3 md:gap-4">
-          <span className="relative aspect-square h-[70%]">
+        {/* Le logo et le nom ramènent à l'accueil. */}
+        <h1 className="flex h-full items-center">
+          <button
+            type="button"
+            onClick={accueil}
+            aria-label={`${NOM_SITE} — retour à l'accueil`}
+            title="Accueil"
+            className="group/logo flex h-full items-center gap-3 rounded-lg px-1 transition-[filter] duration-300 hover:brightness-125 focus-visible:outline-offset-4 md:gap-4"
+          >
+          <span className="relative aspect-square h-[70%] transition-transform duration-300 group-hover/logo:scale-105 group-active/logo:scale-95">
             {/* Halo rose très doux derrière le globe (rien sur le globe lui-même). */}
             <span aria-hidden className="halo-logo absolute -inset-[22%] rounded-full bg-[#D3779A]/25 blur-[10px]" />
             <img
@@ -44,6 +52,7 @@ export default function Header() {
               className="font-jura text-[clamp(15px,2.5dvh,23px)] font-semibold tracking-[0.34em] text-texte max-[400px]:tracking-[0.2em]"
             />
           )}
+          </button>
         </h1>
 
         {/* Compte : connexion, tableau de bord, administration.

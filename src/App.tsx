@@ -66,11 +66,50 @@ function Site() {
 
   const aller = useCallback((s: Section) => {
     setOuvert(null)
+    setAOuvrir(null)
     setArrivee(false)
     setSection(s)
   }, [])
 
   const fermer = useCallback(() => setOuvert(null), [])
+
+  // Accueil : on remet la page Medias à zéro (recherche, page) et on remonte en haut.
+  const [cleAccueil, setCleAccueil] = useState(0)
+  const accueil = useCallback(() => {
+    setOuvert(null)
+    setAOuvrir(null)
+    setArrivee(false)
+    setSection('medias')
+    setCleAccueil((n) => n + 1)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  // Publication à ouvrir dès que la page Medias est en place (sinon sa carte, qui apparaît après,
+  // reprendrait la place de la vue agrandie pendant l'animation).
+  const [aOuvrir, setAOuvrir] = useState<Media | null>(null)
+  const voirPublication = useCallback(
+    (idDemande: string) => {
+      const m = medias.find((x) => x.id === `pub-${idDemande}`)
+      if (!m) return false
+      setArrivee(false)
+      window.scrollTo({ top: 0 })
+      if (section === 'medias') setOuvert(m)
+      else {
+        setAOuvrir(m)
+        setSection('medias')
+      }
+      return true
+    },
+    [medias, section],
+  )
+  useEffect(() => {
+    if (!aOuvrir || section !== 'medias') return
+    const t = window.setTimeout(() => {
+      setOuvert(aOuvrir)
+      setAOuvrir(null)
+    }, 450)
+    return () => window.clearTimeout(t)
+  }, [aOuvrir, section])
 
   // Pas de défilement de la page derrière une carte agrandie (mobile).
   useEffect(() => {
@@ -81,8 +120,8 @@ function Site() {
   }, [ouvert])
 
   const navigation = useMemo(
-    () => ({ section, aller, medias: publies.medias, pub: publies.pub, rafraichir }),
-    [section, aller, publies, rafraichir],
+    () => ({ section, aller, medias: publies.medias, pub: publies.pub, rafraichir, voirPublication, accueil }),
+    [section, aller, publies, rafraichir, voirPublication, accueil],
   )
 
   const delaiCartes = arrivee ? 0.26 : 0.04
@@ -112,7 +151,7 @@ function Site() {
             <section aria-label={TITRES[section]} className="relative min-h-[50dvh] min-w-0 fit:min-h-0">
               <AnimatePresence mode="wait">
                 <motion.div
-                  key={section}
+                  key={`${section}-${cleAccueil}`}
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
