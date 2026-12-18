@@ -43,6 +43,19 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
   const videos = useRef(new Map<number, HTMLVideoElement>())
   const piste = useRef<HTMLDivElement>(null)
   const vignettes = useRef(new Map<number, HTMLButtonElement>())
+  // Hauteur du bandeau du bas (titre, barre, aperçus) : une vidéo s'arrête juste au-dessus.
+  const bas = useRef<HTMLDivElement>(null)
+  const [hauteurBas, setHauteurBas] = useState(0)
+  useEffect(() => {
+    const el = bas.current
+    if (!el) return
+    // On retire le dégradé du haut du bandeau (pt-14 = 56 px), qui n'a pas de contenu.
+    const mesurer = () => setHauteurBas(Math.max(0, el.offsetHeight - 56))
+    mesurer()
+    const ro = new ResizeObserver(mesurer)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const geste = useRef<{ x: number; y: number; t: number; axe: 'x' | 'y' | 'deplace' | null; id: number; zoom: Zoom } | null>(null)
   // Doigts posés sur l'écran (pour le pincer).
   const doigts = useRef(new Map<number, { x: number; y: number }>())
@@ -306,7 +319,12 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
         {medias.map((m, n) => {
           const proche = Math.abs(n - i) <= 1
           return (
-            <div key={n} className="relative flex h-full w-full shrink-0 items-center justify-center verrou">
+            <div
+              key={n}
+              className="relative flex h-full w-full shrink-0 items-center justify-center verrou"
+              // Vidéo : elle s'affiche en entier entre le haut de l'écran et le titre (rien ne la cache).
+              style={m.type === 'video' ? { paddingBottom: hauteurBas, transition: 'padding 250ms ease' } : undefined}
+            >
               {proche &&
                 (m.type === 'video' ? (
                   <video
@@ -351,7 +369,7 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
 
       {/* Vidéo en pause : grand ▶ au milieu (on touche n'importe où pour reprendre). */}
       {videoActive && enPause && prets[i] && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-center" style={{ bottom: hauteurBas }}>
           <span className="flex h-20 w-20 items-center justify-center rounded-full bg-black/40 text-white/90 backdrop-blur-sm">
             <IconeLecture taille={34} />
           </span>
@@ -384,6 +402,7 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
 
       {/* Bas : son coupé, titre, pour une vidéo la barre pour avancer / reculer, puis l'aperçu des médias. */}
       <div
+        ref={bas}
         className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-4 pb-[max(10px,env(safe-area-inset-bottom))] pt-14 transition-opacity duration-300 ${
           interfaceVisible && !zoome ? 'opacity-100' : 'opacity-0'
         }`}
