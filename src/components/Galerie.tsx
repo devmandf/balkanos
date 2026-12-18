@@ -58,6 +58,9 @@ export default function Galerie({ nombre, rendu, clavier = () => true, className
 
   // Glisser du doigt (pas sur les commandes de la vidéo).
   const appui = (e: PointerEvent<HTMLDivElement>) => {
+    // Nouveau contact du doigt : on oublie le glissé d'avant (sur téléphone, un glissé n'est suivi d'aucun « clic »,
+    // sans ça le toucher suivant serait avalé et il faudrait toucher deux fois).
+    aGlisse.current = false
     const cible = e.target as HTMLElement
     depart.current = cible.closest('[role=slider],input,button') ? null : { x: e.clientX, y: e.clientY }
   }
