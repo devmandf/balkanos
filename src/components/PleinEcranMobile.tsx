@@ -24,6 +24,7 @@ const ZOOM_MAX = 5
  * - Glisser à gauche / à droite : média suivant / précédent (le média suit le doigt).
  * - Toucher la vidéo : pause / lecture ; la barre du bas fait avancer / reculer.
  * - Image : pincer pour zoomer / dézoomer, double-toucher pour zoomer ; zoomée, on la déplace au doigt.
+ * - Vidéo : pincer pour zoomer / dézoomer (pas de double-toucher : un toucher = pause tout de suite).
  * - Glisser vers le bas : fermer. Juste ✕, les points (où l'on est) et le titre.
  */
 export default function PleinEcranMobile({ titre, medias, depart, onFermer, bouton }: Props) {
@@ -124,18 +125,26 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
 
   /* ------------------------------------------------------------------ zoom */
 
-  /** Garde l'image zoomée dans l'écran (on ne peut pas la faire sortir). */
+  /** Zone où s'affiche le média : tout l'écran pour une image, au-dessus du titre pour une vidéo. */
+  const zone = () => {
+    const h = window.innerHeight - (medias[i]?.type === 'video' ? hauteurBas : 0)
+    return { w: window.innerWidth, h }
+  }
+
+  /** Garde le média zoomé dans sa zone (on ne peut pas le faire sortir). */
   const borner = (z: Zoom): Zoom => {
     const s = Math.min(Math.max(z.s, 1), ZOOM_MAX)
-    const mx = ((s - 1) * window.innerWidth) / 2
-    const my = ((s - 1) * window.innerHeight) / 2
+    const { w, h } = zone()
+    const mx = ((s - 1) * w) / 2
+    const my = ((s - 1) * h) / 2
     return { s, x: Math.min(Math.max(z.x, -mx), mx), y: Math.min(Math.max(z.y, -my), my) }
   }
 
   /** Zoom autour d'un point de l'écran (px, py) : ce point reste sous le doigt. */
   const zoomAutour = (depart: Zoom, s: number, px: number, py: number, qx = px, qy = py): Zoom => {
-    const cx = window.innerWidth / 2
-    const cy = window.innerHeight / 2
+    const { w, h } = zone()
+    const cx = w / 2
+    const cy = h / 2
     // Point de l'image (sans zoom) qui était sous (px, py)…
     const ix = (px - cx - depart.x) / depart.s
     const iy = (py - cy - depart.y) / depart.s
@@ -145,6 +154,8 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
 
   const imageActive = medias[i]?.type === 'image'
   const zoome = zoom.s > 1.01
+  // Image zoomée : on cache l'interface pour mieux voir. Vidéo zoomée : on la garde (contrôle de la lecture).
+  const cacheParZoom = zoome && imageActive
 
   /* --------------------------------------------------------------- toucher */
 
@@ -188,8 +199,8 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
       /* doigt déjà relâché : rien à suivre */
     }
     doigts.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    if (doigts.current.size === 2 && imageActive) {
-      // Deux doigts sur une image : on pince (on oublie le glissé commencé).
+    if (doigts.current.size === 2) {
+      // Deux doigts (image ou vidéo) : on pince (on oublie le glissé commencé).
       const [a, b] = [...doigts.current.values()]
       pince.current = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, zoom: zoomActuel.current }
       geste.current = null
@@ -327,22 +338,33 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
             >
               {proche &&
                 (m.type === 'video' ? (
-                  <video
-                    ref={(el) => {
-                      if (el) videos.current.set(n, el)
-                      else videos.current.delete(n)
-                    }}
-                    src={asset(m.url)}
-                    playsInline
-                    loop
-                    preload={n === i ? 'auto' : 'metadata'}
-                    onLoadedData={() => marquerPret(n)}
-                    onError={() => marquerPret(n)}
-                    onLoadedMetadata={(e) => n === i && setTotal(e.currentTarget.duration)}
-                    onDurationChange={(e) => n === i && Number.isFinite(e.currentTarget.duration) && setTotal(e.currentTarget.duration)}
-                    onTimeUpdate={(e) => n === i && setTemps(e.currentTarget.currentTime)}
-                    className="pointer-events-none h-full w-full object-contain"
-                  />
+                  // Le cadre coupe la vidéo zoomée au-dessus du titre.
+                  <div className="relative h-full w-full verrou">
+                    <video
+                      ref={(el) => {
+                        if (el) videos.current.set(n, el)
+                        else videos.current.delete(n)
+                      }}
+                      src={asset(m.url)}
+                      playsInline
+                      loop
+                      preload={n === i ? 'auto' : 'metadata'}
+                      onLoadedData={() => marquerPret(n)}
+                      onError={() => marquerPret(n)}
+                      onLoadedMetadata={(e) => n === i && setTotal(e.currentTarget.duration)}
+                      onDurationChange={(e) => n === i && Number.isFinite(e.currentTarget.duration) && setTotal(e.currentTarget.duration)}
+                      onTimeUpdate={(e) => n === i && setTemps(e.currentTarget.currentTime)}
+                      style={
+                        n === i
+                          ? {
+                              transform: `translate3d(${zoom.x}px, ${zoom.y}px, 0) scale(${zoom.s})`,
+                              transition: zoomAnime ? 'transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1)' : 'none',
+                            }
+                          : undefined
+                      }
+                      className="pointer-events-none h-full w-full object-contain will-change-transform"
+                    />
+                  </div>
                 ) : (
                   <img
                     src={asset(m.url)}
@@ -379,7 +401,7 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
       {/* Haut : les points (où l'on est) et ✕. */}
       <div
         className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between bg-gradient-to-b from-black/55 to-transparent px-3 pb-8 pt-[max(12px,env(safe-area-inset-top))] transition-opacity duration-300 ${
-          interfaceVisible && !zoome ? 'opacity-100' : 'opacity-0'
+          interfaceVisible && !cacheParZoom ? 'opacity-100' : 'opacity-0'
         }`}
       >
         <div className="pointer-events-auto min-w-10">{bouton?.(i)}</div>
@@ -404,7 +426,7 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
       <div
         ref={bas}
         className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-4 pb-[max(10px,env(safe-area-inset-bottom))] pt-14 transition-opacity duration-300 ${
-          interfaceVisible && !zoome ? 'opacity-100' : 'opacity-0'
+          interfaceVisible && !cacheParZoom ? 'opacity-100' : 'opacity-0'
         }`}
       >
         {videoActive && sonBloque && (
@@ -455,7 +477,7 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
           <div
             data-barre
             className={`relative -mx-4 mt-2 flex touch-pan-x gap-1.5 overflow-x-auto px-4 pb-0.5 pt-1 [scrollbar-width:none] ${
-              interfaceVisible && !zoome ? 'pointer-events-auto' : 'pointer-events-none'
+              interfaceVisible && !cacheParZoom ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
             {medias.map((m, n) => (
