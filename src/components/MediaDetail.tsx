@@ -66,6 +66,7 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
                   }
                 }}
                 aria-label="Voir en plein écran"
+                data-ouvre-media
                 className="relative block h-full w-full cursor-pointer"
               >
                 {elements[i].type === 'video' ? (

@@ -32,6 +32,7 @@ export default function NewsCard({ media, index, delaiBase = 0, onOuvrir, limite
     <motion.button
       type="button"
       layoutId={`carte-${media.id}`}
+      data-ouvre-media
       onClick={() => onOuvrir(media)}
       onPointerMove={suivreSouris}
       initial={{ opacity: 0, y: 14 }}

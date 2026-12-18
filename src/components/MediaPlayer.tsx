@@ -364,6 +364,7 @@ export default function MediaPlayer({
             tabIndex: 0,
             title: 'Voir en grand',
             onClick: onAgrandir,
+            'data-ouvre-media': '',
             onKeyDown: (e: ToucheReact<HTMLImageElement>) => {
               if (e.key === 'Enter') onAgrandir()
             },

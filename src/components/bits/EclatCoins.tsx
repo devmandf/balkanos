@@ -43,7 +43,30 @@ function visibleEn(el: Element, x: number, y: number) {
   return !!dessus && (el === dessus || el.contains(dessus))
 }
 
+/** Éclats en train de passer : on peut les retirer d'un coup. */
+const enCours = new Set<{ svg: SVGSVGElement; arret: boolean }>()
+/** Jusqu'à quand on n'en lance pas (ouverture d'un média en cours). */
+let ouvertureJusqua = 0
+
+/** On touche un média pour l'ouvrir : les éclats disparaissent sur-le-champ, sans fondu. */
+function couperEclats() {
+  for (const e of enCours) {
+    e.arret = true
+    e.svg.remove()
+  }
+  enCours.clear()
+  // Le temps que la publication s'ouvre (animation) ; ensuite on attend aussi que le média soit chargé.
+  ouvertureJusqua = performance.now() + 900
+}
+
+/** Une publication est-elle encore en train de s'ouvrir ou de charger son média ? */
+function ouvertureEnCours() {
+  if (performance.now() < ouvertureJusqua) return true
+  return !!document.querySelector('[role="dialog"] [role="status"]')
+}
+
 function lancerEclat() {
+  if (ouvertureEnCours()) return
   const candidats = [...document.querySelectorAll<HTMLElement>(CIBLES)].filter((el) => {
     const b = el.getBoundingClientRect()
     return b.width >= 60 && b.height >= 32 && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth
@@ -95,6 +118,8 @@ function lancerEclat() {
     eclat.setAttribute('fill', couleur)
     svg.append(rail, eclat)
     document.body.appendChild(svg)
+    const suivi = { svg, arret: false }
+    enCours.add(suivi)
 
     const total = rail.getTotalLength()
     const longueur = total * LONGUEUR
@@ -140,12 +165,16 @@ function lancerEclat() {
     const lisse = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2)
     const t0 = performance.now()
     const image = (maintenant: number) => {
+      if (suivi.arret) return
       const x = Math.min(1, (maintenant - t0) / duree)
       const k = lisse(sens ? x : 1 - x)
       dessiner(depart + (arrivee - depart) * k)
       svg.style.opacity = String(Math.min(1, x / 0.2, (1 - x) / 0.2))
       if (x < 1) requestAnimationFrame(image)
-      else svg.remove()
+      else {
+        svg.remove()
+        enCours.delete(suivi)
+      }
     }
     requestAnimationFrame(image)
     return
@@ -164,7 +193,17 @@ export default function EclatCoins() {
       }, hasard(3000, 9000))
     }
     suivant()
-    return () => clearTimeout(minuteur)
+    // Toucher un média pour l'ouvrir coupe l'éclat en cours (avant même l'animation d'ouverture).
+    const appui = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.('[data-ouvre-media]')) couperEclats()
+    }
+    document.addEventListener('pointerdown', appui, true)
+    document.addEventListener('click', appui, true)
+    return () => {
+      clearTimeout(minuteur)
+      document.removeEventListener('pointerdown', appui, true)
+      document.removeEventListener('click', appui, true)
+    }
   }, [])
   return null
 }
