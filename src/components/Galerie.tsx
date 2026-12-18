@@ -81,7 +81,8 @@ export default function Galerie({ nombre, rendu, clavier = () => true, className
         aGlisse.current = false
         e.stopPropagation()
       }}
-      className={`relative overflow-hidden fond-media ${className}`}
+      // touch-pan-y : le navigateur garde le défilement vertical, nous gardons le glissé horizontal.
+      className={`relative touch-pan-y overflow-hidden fond-media ${className}`}
     >
       <AnimatePresence initial={false} custom={sens} mode="popLayout">
         <motion.div

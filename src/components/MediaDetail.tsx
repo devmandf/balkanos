@@ -41,7 +41,21 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
           clavier={(i) => elements[i].type !== 'video'}
           rendu={(i) =>
             telephone ? (
-              <button key={i} type="button" onClick={() => setEnGrand(i)} aria-label="Voir en plein écran" className="relative block h-full w-full">
+              // Pas un vrai <button> : la galerie ignore les glissés qui commencent sur un bouton.
+              <div
+                key={i}
+                role="button"
+                tabIndex={0}
+                onClick={() => setEnGrand(i)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setEnGrand(i)
+                  }
+                }}
+                aria-label="Voir en plein écran"
+                className="relative block h-full w-full cursor-pointer"
+              >
                 {elements[i].type === 'video' ? (
                   <>
                     {i === 0 && media.poster ? (
@@ -58,7 +72,7 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
                 ) : (
                   <img src={asset(elements[i].src)} alt="" draggable={false} className="h-full w-full object-cover" />
                 )}
-              </button>
+              </div>
             ) : (
             <MediaPlayer
               key={i}
