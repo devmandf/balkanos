@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent, type React
 import { asset, duree } from '../lib/outils'
 import type { ElementMedia } from '../types'
 import Chargement from './Chargement'
+import VignetteVideo from './VignetteVideo'
 import { IconeFermer, IconeLecture, IconeMuet } from './Icones'
 
 type Props = {
@@ -41,6 +42,7 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
   const [zoomAnime, setZoomAnime] = useState(false)
   const videos = useRef(new Map<number, HTMLVideoElement>())
   const piste = useRef<HTMLDivElement>(null)
+  const vignettes = useRef(new Map<number, HTMLButtonElement>())
   const geste = useRef<{ x: number; y: number; t: number; axe: 'x' | 'y' | 'deplace' | null; id: number; zoom: Zoom } | null>(null)
   // Doigts posés sur l'écran (pour le pincer).
   const doigts = useRef(new Map<number, { x: number; y: number }>())
@@ -97,6 +99,11 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
   }, [onFermer])
 
   const aller = (n: number) => setI(Math.min(Math.max(n, 0), nombre - 1))
+
+  // La vignette du média affiché reste visible dans la bande du bas.
+  useEffect(() => {
+    vignettes.current.get(i)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+  }, [i])
 
   /* ------------------------------------------------------------------ zoom */
 
@@ -371,7 +378,7 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
         </button>
       </div>
 
-      {/* Bas : son coupé, titre, et pour une vidéo la barre pour avancer / reculer. */}
+      {/* Bas : son coupé, titre, pour une vidéo la barre pour avancer / reculer, puis l'aperçu des médias. */}
       <div
         className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-4 pb-[max(10px,env(safe-area-inset-bottom))] pt-14 transition-opacity duration-300 ${
           interfaceVisible && !zoome ? 'opacity-100' : 'opacity-0'
@@ -417,6 +424,44 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
               <span>{duree(temps)}</span>
               <span>{duree(total)}</span>
             </p>
+          </div>
+        )}
+
+        {/* Aperçu de tous les médias : on touche une vignette pour y aller. */}
+        {nombre > 1 && (
+          <div
+            data-barre
+            className={`-mx-4 mt-2 flex touch-pan-x gap-1.5 overflow-x-auto px-4 pb-0.5 pt-1 [scrollbar-width:none] ${
+              interfaceVisible && !zoome ? 'pointer-events-auto' : 'pointer-events-none'
+            }`}
+          >
+            {medias.map((m, n) => (
+              <button
+                key={n}
+                ref={(el) => {
+                  if (el) vignettes.current.set(n, el)
+                  else vignettes.current.delete(n)
+                }}
+                type="button"
+                onClick={() => aller(n)}
+                aria-label={`Média ${n + 1} sur ${nombre}`}
+                aria-current={n === i || undefined}
+                className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-black transition-[opacity,box-shadow] duration-200 ${
+                  n === i ? 'opacity-100 shadow-[0_0_0_2px_var(--color-rouge)]' : 'opacity-55 shadow-[0_0_0_1px_rgba(255,255,255,0.15)]'
+                }`}
+              >
+                {m.type === 'video' ? (
+                  <>
+                    <VignetteVideo src={asset(m.url)} className="pointer-events-none h-full w-full object-cover" />
+                    <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-white/90 [filter:drop-shadow(0_0_3px_#000)]">
+                      <IconeLecture taille={14} />
+                    </span>
+                  </>
+                ) : (
+                  <img src={asset(m.url)} alt="" draggable={false} loading="lazy" className="pointer-events-none h-full w-full object-cover" />
+                )}
+              </button>
+            ))}
           </div>
         )}
       </div>
