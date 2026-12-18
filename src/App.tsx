@@ -7,6 +7,7 @@ import MediaDetail from './components/MediaDetail'
 import Medias from './components/Medias'
 import SideNav from './components/SideNav'
 import ClickSpark from './components/bits/ClickSpark'
+import EclatCoins from './components/bits/EclatCoins'
 import Noise from './components/bits/Noise'
 import Compte from './components/compte/Compte'
 import NouveauMotDePasse from './components/compte/NouveauMotDePasse'
@@ -161,6 +162,7 @@ function Site() {
       <MotionConfig reducedMotion="user">
         <Noise />
         <ClickSpark />
+        <EclatCoins />
 
         <div className="relative flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0 fit:h-dvh fit:overflow-hidden">
           {/* Lumière diffuse qui tombe sous le header, comme un projecteur. */}
