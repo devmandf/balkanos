@@ -21,7 +21,7 @@ const hasard = (min: number, max: number) => min + Math.random() * (max - min)
 
 /** Le tracé qui longe un bord, tourne dans le coin arrondi, puis longe l'autre bord. */
 function trace(coin: Coin, l: number, h: number, r: number, bras: number) {
-  const a = 0.5 // sur le trait de la bordure
+  const a = EPAISSEUR / 2 // le fuseau reste à l'intérieur du cadre, collé à la bordure
   const L = l - a
   const H = h - a
   switch (coin) {
@@ -57,13 +57,18 @@ function lancerEclat() {
       { hg: style.borderTopLeftRadius, hd: style.borderTopRightRadius, bd: style.borderBottomRightRadius, bg: style.borderBottomLeftRadius }[coin],
     )
     const r = Math.max(2, Math.min(rayon || 0, b.width / 2, b.height / 2))
-    // Un point juste à l'intérieur du coin choisi doit appartenir au cadre.
-    const px = coin === 'hg' || coin === 'bg' ? b.left + 3 : b.right - 3
-    const py = coin === 'hg' || coin === 'hd' ? b.top + 3 : b.bottom - 3
-    if (!visibleEn(el, px, py)) continue
-
     const bras = Math.min(100, b.width * 0.35, b.height * 0.5)
-    const d = trace(coin, b.width, b.height, r - 0.5, bras)
+    // Tout le parcours doit être visible : le coin et le bout des deux bras appartiennent au cadre
+    // (un cadre à moitié caché par le défilement ou par un autre élément est laissé de côté).
+    const gauche = coin === 'hg' || coin === 'bg'
+    const haut = coin === 'hg' || coin === 'hd'
+    const px = gauche ? b.left + 3 : b.right - 3
+    const py = haut ? b.top + 3 : b.bottom - 3
+    const loin = r + bras * 1.4 + 4 // l'éclat déborde un peu au-delà du bout des bras
+    const qx = gauche ? b.left + loin : b.right - loin
+    const qy = haut ? b.top + loin : b.bottom - loin
+    if (!visibleEn(el, px, py) || !visibleEn(el, qx, py) || !visibleEn(el, px, qy)) continue
+    const d = trace(coin, b.width, b.height, Math.max(1, r - EPAISSEUR / 2), bras)
 
     const svg = document.createElementNS(SVG, 'svg')
     svg.setAttribute('aria-hidden', 'true')
@@ -76,6 +81,8 @@ function lancerEclat() {
       overflow: 'visible',
       pointerEvents: 'none',
       zIndex: '40',
+      // Rien ne sort du cadre (ni l'éclat ni son ombre) : on coupe à sa forme arrondie.
+      clipPath: `inset(0 round ${style.borderRadius})`,
     })
 
     // Une couleur du thème, avec une ombre lumineuse de la même couleur.
