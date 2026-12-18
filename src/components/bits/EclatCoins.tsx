@@ -8,8 +8,8 @@ import { useEffect } from 'react'
 /** Cadres qui peuvent recevoir l'éclat (sauf les boutons Medias / Publier : ils ont déjà leur repère rouge). */
 const CIBLES = ':is(.surface, [data-spark], [role="radio"]):not([data-sans-eclat])'
 const SVG = 'http://www.w3.org/2000/svg'
-/** Couleurs du thème (rouge Balkanos, rose, framboise, violet). */
-const COULEURS = ['#ff2d3a', '#ff3d6e', '#ff5c8a', '#d4267a', '#b026ff']
+/** Couleur de l'éclat : rouge vif. */
+const COULEUR = '#ff1e2d'
 /** Longueur de l'éclat (part du tracé), épaisseur au milieu (px), finesse du dessin. */
 const LONGUEUR = 0.34
 const EPAISSEUR = 3.6
@@ -62,7 +62,11 @@ function lancerEclat() {
     const py = coin === 'hg' || coin === 'hd' ? b.top + 3 : b.bottom - 3
     if (!visibleEn(el, px, py)) continue
 
-    const bras = Math.min(100, b.width * 0.35, b.height * 0.5)
+    // L'éclat (avec sa pointe qui dépasse le bout du tracé) ne doit jamais atteindre le coin opposé :
+    // bras + demi-longueur de l'éclat <= longueur droite du bord le plus court.
+    const bordDroit = Math.min(b.width, b.height) - 2 * r - 2
+    const bras = Math.min(100, b.width * 0.35, b.height * 0.5, (bordDroit - LONGUEUR * (Math.PI / 4) * r) / (1 + LONGUEUR))
+    if (bras < 6) continue
     const d = trace(coin, b.width, b.height, r - 0.5, bras)
 
     const svg = document.createElementNS(SVG, 'svg')
@@ -79,7 +83,7 @@ function lancerEclat() {
     })
 
     // Une couleur du thème, avec une ombre lumineuse de la même couleur.
-    const couleur = COULEURS[Math.floor(Math.random() * COULEURS.length)]
+    const couleur = COULEUR
     svg.style.filter = `drop-shadow(0 0 3px ${couleur}) drop-shadow(0 0 9px ${couleur}99)`
 
     // Le tracé sert de rail (invisible) ; l'éclat est une forme pleine en fuseau qui glisse dessus.
