@@ -6,9 +6,11 @@ import type { ElementMedia } from '../types'
 import Galerie from './Galerie'
 import { IconeTelecharger } from './Icones'
 import MediaPlayer from './MediaPlayer'
+import PleinEcranMobile from './PleinEcranMobile'
+import { useTelephone } from '../lib/telephone'
 
 /** Télécharge le média affiché, en pleine qualité (tel qu'il est stocké sur le site). */
-function BoutonTelecharger({ m, nom }: { m: ElementMedia; nom: string }) {
+function BoutonTelecharger({ m, nom, mobile = false }: { m: ElementMedia; nom: string; mobile?: boolean }) {
   const [etat, setEtat] = useState<'repos' | 'charge' | 'erreur'>('repos')
   const telecharger = async () => {
     setEtat('charge')
@@ -29,7 +31,7 @@ function BoutonTelecharger({ m, nom }: { m: ElementMedia; nom: string }) {
       type="button"
       onClick={() => void telecharger()}
       disabled={etat === 'charge'}
-      className="absolute left-3 top-3 z-10 flex h-10 items-center gap-1.5 rounded-full border border-white/12 bg-[rgba(10,10,12,0.6)] px-3.5 text-[13px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-[rgba(40,40,44,0.8)] disabled:opacity-70"
+      className={`${mobile ? '' : 'absolute left-3 top-3 z-10 '}flex h-10 items-center gap-1.5 rounded-full border border-white/12 bg-[rgba(10,10,12,0.6)] px-3.5 text-[13px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-[rgba(40,40,44,0.8)] disabled:opacity-70`}
     >
       <IconeTelecharger taille={15} />
       {etat === 'charge' ? 'Téléchargement…' : etat === 'erreur' ? 'Échec, réessayez' : 'Télécharger'}
@@ -55,8 +57,9 @@ export default function Visionneuse({
   onFermer: () => void
   telechargement?: boolean
 }) {
+  const telephone = useTelephone()
   useEffect(() => {
-    if (depart === null) return
+    if (depart === null || telephone) return
     const avant = document.documentElement.style.overflow
     document.documentElement.style.overflow = 'hidden'
     // Échap ferme seulement la visionneuse (pas la publication ouverte derrière).
@@ -71,7 +74,27 @@ export default function Visionneuse({
       document.documentElement.style.overflow = avant
       window.removeEventListener('keydown', touche, true)
     }
-  }, [depart, onFermer])
+  }, [depart, onFermer, telephone])
+
+  // Téléphone : plein écran au doigt, comme sur TikTok.
+  if (telephone) {
+    return createPortal(
+      <AnimatePresence>
+        {depart !== null && (
+          <motion.div key="plein-ecran" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            <PleinEcranMobile
+              titre={titre}
+              medias={medias}
+              depart={depart}
+              onFermer={onFermer}
+              bouton={telechargement ? (i) => <BoutonTelecharger m={medias[i]} nom={`balkanos-${slug(titre)}-${i + 1}`} mobile /> : undefined}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>,
+      document.body,
+    )
+  }
 
   return createPortal(
     <AnimatePresence>

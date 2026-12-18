@@ -1,11 +1,14 @@
 import { motion } from 'motion/react'
 import { useState } from 'react'
-import { datePublication } from '../lib/outils'
+import { asset, datePublication } from '../lib/outils'
+import { useTelephone } from '../lib/telephone'
 import type { Media } from '../types'
 import Commentaires from './Commentaires'
 import Galerie from './Galerie'
 import MediaPlayer from './MediaPlayer'
 import { TRANSITION_CARTE } from './NewsCard'
+import VignetteVideo from './VignetteVideo'
+import { IconeFermer, IconeLecture } from './Icones'
 import Visionneuse from './Visionneuse'
 
 /** Carte agrandie dans la zone centrale : média + titre + description + commentaires. */
@@ -13,6 +16,8 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
   const elements = [{ type: media.type, src: media.src }, ...(media.galerie ?? [])]
   // Règle du site : cliquer sur une image l'ouvre en grand.
   const [enGrand, setEnGrand] = useState<number | null>(null)
+  // Téléphone : un aperçu sans boutons ; un toucher ouvre le média en plein écran (photo ou vidéo).
+  const telephone = useTelephone()
 
   return (
     <motion.div
@@ -34,7 +39,27 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
         <Galerie
           nombre={elements.length}
           clavier={(i) => elements[i].type !== 'video'}
-          rendu={(i) => (
+          rendu={(i) =>
+            telephone ? (
+              <button key={i} type="button" onClick={() => setEnGrand(i)} aria-label="Voir en plein écran" className="relative block h-full w-full">
+                {elements[i].type === 'video' ? (
+                  <>
+                    {i === 0 && media.poster ? (
+                      <img src={asset(media.poster)} alt="" draggable={false} className="h-full w-full object-cover" />
+                    ) : (
+                      <VignetteVideo src={asset(elements[i].src)} className="h-full w-full object-cover" />
+                    )}
+                    <span className="absolute inset-0 flex items-center justify-center">
+                      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm">
+                        <IconeLecture taille={28} />
+                      </span>
+                    </span>
+                  </>
+                ) : (
+                  <img src={asset(elements[i].src)} alt="" draggable={false} className="h-full w-full object-cover" />
+                )}
+              </button>
+            ) : (
             <MediaPlayer
               key={i}
               type={elements[i].type}
@@ -45,7 +70,8 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
               onAgrandir={elements[i].type === 'image' ? () => setEnGrand(i) : undefined}
               className="h-full w-full"
             />
-          )}
+            )
+          }
           className="aspect-video max-h-[42dvh] w-full shrink-0 lg:aspect-auto lg:h-full lg:max-h-none lg:w-auto lg:min-w-0 lg:flex-1"
         />
 
@@ -60,6 +86,17 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
           <Commentaires mediaId={media.id} />
         </div>
       </motion.div>
+
+      {telephone && (
+        <button
+          type="button"
+          onClick={onFermer}
+          aria-label="Fermer"
+          className="absolute right-3 top-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md"
+        >
+          <IconeFermer taille={20} />
+        </button>
+      )}
 
       <Visionneuse
         titre={media.titre}

@@ -13,7 +13,8 @@ type Props = {
 }
 
 const fleche =
-  'absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/12 bg-[rgba(10,10,12,0.6)] text-white backdrop-blur-md transition-colors duration-200 hover:bg-[rgba(40,40,44,0.8)]'
+  // Sur téléphone, pas de flèches : on glisse du doigt.
+  'absolute top-1/2 z-10 hidden md:flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/12 bg-[rgba(10,10,12,0.6)] text-white backdrop-blur-md transition-colors duration-200 hover:bg-[rgba(40,40,44,0.8)]'
 
 /**
  * Faire défiler les médias d'une publication : flèches ‹ ›, glisser du doigt, flèches du clavier.
