@@ -293,6 +293,11 @@
   box-shadow: 0 0 0 3px rgba(227, 38, 47, 0.35);
 }
 /* Chargement d'une image / vidéo : fond sombre + reflet qui balaie + anneau qui tourne. */
+/* Coupe ce qui dépasse, sans jamais pouvoir défiler (même par programme). « hidden » pour les vieux navigateurs. */
+.verrou {
+  overflow: hidden;
+  overflow: clip;
+}
 .chargement {
   background: #121216;
   overflow: hidden;

@@ -101,8 +101,12 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
   const aller = (n: number) => setI(Math.min(Math.max(n, 0), nombre - 1))
 
   // La vignette du média affiché reste visible dans la bande du bas.
+  // On fait défiler la bande seule (scrollIntoView ferait aussi glisser tout l'écran, qui se décalerait).
   useEffect(() => {
-    vignettes.current.get(i)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+    const v = vignettes.current.get(i)
+    const bande = v?.parentElement
+    if (!v || !bande) return
+    bande.scrollTo({ left: v.offsetLeft - (bande.clientWidth - v.offsetWidth) / 2, behavior: 'smooth' })
   }, [i])
 
   /* ------------------------------------------------------------------ zoom */
@@ -284,7 +288,7 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
       role="dialog"
       aria-modal="true"
       aria-label={titre}
-      className="fixed inset-0 z-[70] touch-none select-none overflow-hidden"
+      className="fixed inset-0 z-[70] touch-none select-none verrou"
       style={{ background: `rgba(0,0,0,${fondu})` }}
       onPointerDown={appui}
       onPointerMove={bouge}
@@ -302,7 +306,7 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
         {medias.map((m, n) => {
           const proche = Math.abs(n - i) <= 1
           return (
-            <div key={n} className="relative flex h-full w-full shrink-0 items-center justify-center overflow-hidden">
+            <div key={n} className="relative flex h-full w-full shrink-0 items-center justify-center verrou">
               {proche &&
                 (m.type === 'video' ? (
                   <video
@@ -431,7 +435,7 @@ export default function PleinEcranMobile({ titre, medias, depart, onFermer, bout
         {nombre > 1 && (
           <div
             data-barre
-            className={`-mx-4 mt-2 flex touch-pan-x gap-1.5 overflow-x-auto px-4 pb-0.5 pt-1 [scrollbar-width:none] ${
+            className={`relative -mx-4 mt-2 flex touch-pan-x gap-1.5 overflow-x-auto px-4 pb-0.5 pt-1 [scrollbar-width:none] ${
               interfaceVisible && !zoome ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
