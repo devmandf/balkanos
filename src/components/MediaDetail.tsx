@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { asset, datePublication } from '../lib/outils'
 import { useTelephone } from '../lib/telephone'
 import type { Media } from '../types'
@@ -18,6 +18,7 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
   const [enGrand, setEnGrand] = useState<number | null>(null)
   // Téléphone : un aperçu sans boutons ; un toucher ouvre le média en plein écran (photo ou vidéo).
   const telephone = useTelephone()
+  const toucher = useRef<{ x: number; y: number; t: number } | null>(null)
 
   return (
     <motion.div
@@ -46,7 +47,18 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
                 key={i}
                 role="button"
                 tabIndex={0}
-                onClick={() => setEnGrand(i)}
+                // Ouverture au lever du doigt s'il n'a presque pas bougé (sans attendre le « clic » du téléphone,
+                // qui ne suit pas toujours un glissé). Le clic ne sert qu'au clavier (Entrée / Espace).
+                onPointerDown={(e) => (toucher.current = { x: e.clientX, y: e.clientY, t: performance.now() })}
+                onPointerUp={(e) => {
+                  const t = toucher.current
+                  toucher.current = null
+                  if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 10 && performance.now() - t.t < 600) setEnGrand(i)
+                }}
+                onPointerCancel={() => (toucher.current = null)}
+                onClick={(e) => {
+                  if (e.detail === 0) setEnGrand(i)
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault()
