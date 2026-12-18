@@ -2,17 +2,17 @@ import { useEffect } from 'react'
 
 /**
  * De temps en temps, un éclat de lumière file autour d'un coin d'un cadre (panneaux, boutons).
- * Coin, cadre et sens tirés au hasard ; il passe vite puis disparaît. Rien n'est cliquable.
+ * Coin, cadre et sens tirés au hasard ; il glisse puis disparaît. Rien n'est cliquable.
  */
 
 const CIBLES = '.surface, [data-spark], [role="radio"]'
 const SVG = 'http://www.w3.org/2000/svg'
 /** Couleurs du thème (rouge Balkanos, rose, framboise, violet). */
 const COULEURS = ['#ff2d3a', '#ff3d6e', '#ff5c8a', '#d4267a', '#b026ff']
-/** Longueur de l'éclat (en % du tracé), épaisseur au milieu (px), nombre de couches du fuseau. */
-const LONGUEUR = 34
-const EPAISSEUR = 3.4
-const COUCHES = 9
+/** Longueur de l'éclat (part du tracé), épaisseur au milieu (px), finesse du dessin. */
+const LONGUEUR = 0.34
+const EPAISSEUR = 3.6
+const POINTS = 32
 
 type Coin = 'hg' | 'hd' | 'bd' | 'bg'
 
@@ -81,32 +81,68 @@ function lancerEclat() {
     const couleur = COULEURS[Math.floor(Math.random() * COULEURS.length)]
     svg.style.filter = `drop-shadow(0 0 3px ${couleur}) drop-shadow(0 0 9px ${couleur}99)`
 
-    // Forme en fuseau : fine aux deux bouts, épaisse au milieu.
-    // Plusieurs traits centrés au même point : plus ils sont épais, plus ils sont courts.
+    // Le tracé sert de rail (invisible) ; l'éclat est une forme pleine en fuseau qui glisse dessus.
+    const rail = document.createElementNS(SVG, 'path')
+    rail.setAttribute('d', d)
+    rail.setAttribute('fill', 'none')
+    rail.setAttribute('stroke', 'none')
+    const eclat = document.createElementNS(SVG, 'path')
+    eclat.setAttribute('fill', couleur)
+    svg.append(rail, eclat)
+    document.body.appendChild(svg)
+
+    const total = rail.getTotalLength()
+    const longueur = total * LONGUEUR
+    const debutRail = rail.getPointAtLength(0)
+    const finRail = rail.getPointAtLength(total)
+    const tangente = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+      const n = Math.hypot(b.x - a.x, b.y - a.y) || 1
+      return { x: (b.x - a.x) / n, y: (b.y - a.y) / n }
+    }
+    const tDebut = tangente(debutRail, rail.getPointAtLength(Math.min(1, total)))
+    const tFin = tangente(rail.getPointAtLength(Math.max(0, total - 1)), finRail)
+    // Point du rail à la distance s (prolongé en ligne droite au-delà des deux bouts).
+    const point = (s: number) => {
+      if (s < 0) return { x: debutRail.x + tDebut.x * s, y: debutRail.y + tDebut.y * s }
+      if (s > total) return { x: finRail.x + tFin.x * (s - total), y: finRail.y + tFin.y * (s - total) }
+      const p = rail.getPointAtLength(s)
+      return { x: p.x, y: p.y }
+    }
+
+    /** Dessine le fuseau centré à la distance c : pointu aux deux bouts, épais au milieu. */
+    const dessiner = (c: number) => {
+      const gauche: string[] = []
+      const droite: string[] = []
+      for (let i = 0; i <= POINTS; i++) {
+        const u = i / POINTS
+        const s = c - longueur / 2 + u * longueur
+        const p = point(s)
+        const a = point(s - 0.6)
+        const b2 = point(s + 0.6)
+        const t = tangente(a, b2)
+        const demi = (EPAISSEUR / 2) * Math.pow(Math.sin(Math.PI * u), 1.25)
+        gauche.push(`${(p.x - t.y * demi).toFixed(2)} ${(p.y + t.x * demi).toFixed(2)}`)
+        droite.unshift(`${(p.x + t.y * demi).toFixed(2)} ${(p.y - t.x * demi).toFixed(2)}`)
+      }
+      eclat.setAttribute('d', `M ${gauche.join(' L ')} L ${droite.join(' L ')} Z`)
+    }
+
+    // Sens aléatoire ; on accélère puis ralentit en douceur.
     const sens = Math.random() < 0.5
     const duree = hasard(1500, 2200)
-    const options: KeyframeAnimationOptions = { duration: duree, easing: 'cubic-bezier(0.4, 0, 0.3, 1)', fill: 'forwards' }
-    for (let k = 1; k <= COUCHES; k++) {
-      const longueur = LONGUEUR * Math.sqrt(1 - ((k - 1) / COUCHES) ** 2)
-      const p = document.createElementNS(SVG, 'path')
-      p.setAttribute('d', d)
-      p.setAttribute('pathLength', '100')
-      p.setAttribute('fill', 'none')
-      p.setAttribute('stroke', couleur)
-      p.setAttribute('stroke-width', String((EPAISSEUR * k) / COUCHES))
-      p.setAttribute('stroke-linecap', 'butt')
-      p.setAttribute('stroke-dasharray', `${longueur} 400`)
-      svg.appendChild(p)
-      // Le centre du fuseau va d'un bout du tracé à l'autre (ou l'inverse).
-      const depart = -LONGUEUR / 2
-      const arrivee = 100 + LONGUEUR / 2
-      const [c1, c2] = sens ? [depart, arrivee] : [arrivee, depart]
-      p.animate([{ strokeDashoffset: -(c1 - longueur / 2) }, { strokeDashoffset: -(c2 - longueur / 2) }], options)
+    const depart = -longueur / 2
+    const arrivee = total + longueur / 2
+    const lisse = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2)
+    const t0 = performance.now()
+    const image = (maintenant: number) => {
+      const x = Math.min(1, (maintenant - t0) / duree)
+      const k = lisse(sens ? x : 1 - x)
+      dessiner(depart + (arrivee - depart) * k)
+      svg.style.opacity = String(Math.min(1, x / 0.2, (1 - x) / 0.2))
+      if (x < 1) requestAnimationFrame(image)
+      else svg.remove()
     }
-    document.body.appendChild(svg)
-    svg
-      .animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], options)
-      .finished.finally(() => svg.remove())
+    requestAnimationFrame(image)
     return
   }
 }
