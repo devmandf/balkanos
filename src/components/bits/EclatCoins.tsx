@@ -7,6 +7,12 @@ import { useEffect } from 'react'
 
 const CIBLES = '.surface, [data-spark], [role="radio"]'
 const SVG = 'http://www.w3.org/2000/svg'
+/** Couleurs du thème (rouge Balkanos, rose, framboise, violet). */
+const COULEURS = ['#ff2d3a', '#ff3d6e', '#ff5c8a', '#d4267a', '#b026ff']
+/** Longueur de l'éclat (en % du tracé), épaisseur au milieu (px), nombre de couches du fuseau. */
+const LONGUEUR = 34
+const EPAISSEUR = 3.4
+const COUCHES = 9
 
 type Coin = 'hg' | 'hd' | 'bd' | 'bg'
 
@@ -71,37 +77,36 @@ function lancerEclat() {
       zIndex: '40',
     })
 
-    const chemin = (largeur: number, couleur: string, filtre: string) => {
+    // Une couleur du thème, avec une ombre lumineuse de la même couleur.
+    const couleur = COULEURS[Math.floor(Math.random() * COULEURS.length)]
+    svg.style.filter = `drop-shadow(0 0 3px ${couleur}) drop-shadow(0 0 9px ${couleur}99)`
+
+    // Forme en fuseau : fine aux deux bouts, épaisse au milieu.
+    // Plusieurs traits centrés au même point : plus ils sont épais, plus ils sont courts.
+    const sens = Math.random() < 0.5
+    const duree = hasard(1500, 2200)
+    const options: KeyframeAnimationOptions = { duration: duree, easing: 'cubic-bezier(0.4, 0, 0.3, 1)', fill: 'forwards' }
+    for (let k = 1; k <= COUCHES; k++) {
+      const longueur = LONGUEUR * Math.sqrt(1 - ((k - 1) / COUCHES) ** 2)
       const p = document.createElementNS(SVG, 'path')
       p.setAttribute('d', d)
       p.setAttribute('pathLength', '100')
       p.setAttribute('fill', 'none')
       p.setAttribute('stroke', couleur)
-      p.setAttribute('stroke-width', String(largeur))
-      p.setAttribute('stroke-linecap', 'round')
-      p.setAttribute('stroke-dasharray', '26 300')
-      p.style.filter = filtre
+      p.setAttribute('stroke-width', String((EPAISSEUR * k) / COUCHES))
+      p.setAttribute('stroke-linecap', 'butt')
+      p.setAttribute('stroke-dasharray', `${longueur} 400`)
       svg.appendChild(p)
-      return p
+      // Le centre du fuseau va d'un bout du tracé à l'autre (ou l'inverse).
+      const depart = -LONGUEUR / 2
+      const arrivee = 100 + LONGUEUR / 2
+      const [c1, c2] = sens ? [depart, arrivee] : [arrivee, depart]
+      p.animate([{ strokeDashoffset: -(c1 - longueur / 2) }, { strokeDashoffset: -(c2 - longueur / 2) }], options)
     }
-    const halo = chemin(4, '#ff2d55', 'blur(3px) drop-shadow(0 0 6px rgba(255,45,85,0.9))')
-    const coeur = chemin(1.6, '#fff1f4', 'drop-shadow(0 0 3px #ff4d6d)')
     document.body.appendChild(svg)
-
-    // Sens aléatoire : on parcourt le tracé dans un sens ou dans l'autre.
-    const sens = Math.random() < 0.5
-    const debut = sens ? 26 : -100
-    const fin = sens ? -100 : 26
-    const duree = hasard(650, 1000)
-    const options: KeyframeAnimationOptions = { duration: duree, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', fill: 'forwards' }
-    const images = [
-      { strokeDashoffset: debut, opacity: 0 },
-      { opacity: 1, offset: 0.2 },
-      { opacity: 1, offset: 0.75 },
-      { strokeDashoffset: fin, opacity: 0 },
-    ]
-    halo.animate(images, options)
-    coeur.animate(images, options).finished.finally(() => svg.remove())
+    svg
+      .animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], options)
+      .finished.finally(() => svg.remove())
     return
   }
 }
