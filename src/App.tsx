@@ -6,6 +6,7 @@ import Header from './components/Header'
 import MediaDetail from './components/MediaDetail'
 import Medias from './components/Medias'
 import SideNav from './components/SideNav'
+import { useMiseAJour } from './lib/miseAJour'
 import { useRetour } from './lib/retour'
 import ClickSpark from './components/bits/ClickSpark'
 import EclatCoins from './components/bits/EclatCoins'
@@ -103,6 +104,8 @@ function Site() {
   const fermer = useCallback(() => setOuvert(null), [])
   // Bouton Retour du téléphone : ferme la publication ouverte (au lieu de quitter le site).
   useRetour(ouvert !== null, fermer)
+  // Nouvelle version du site publiée : rechargement au retour sur l'onglet, seulement si rien n'est en cours.
+  useMiseAJour(section === 'medias' && ouvert === null)
 
   // Accueil : on remet la page Medias à zéro (recherche, page) et on remonte en haut.
   const [cleAccueil, setCleAccueil] = useState(0)
