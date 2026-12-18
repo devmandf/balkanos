@@ -5,7 +5,8 @@ import { useEffect } from 'react'
  * Coin, cadre et sens tirés au hasard ; il glisse puis disparaît. Rien n'est cliquable.
  */
 
-const CIBLES = '.surface, [data-spark], [role="radio"]'
+/** Cadres qui peuvent recevoir l'éclat (sauf les boutons Medias / Publier : ils ont déjà leur repère rouge). */
+const CIBLES = ':is(.surface, [data-spark], [role="radio"]):not([data-sans-eclat])'
 const SVG = 'http://www.w3.org/2000/svg'
 /** Couleurs du thème (rouge Balkanos, rose, framboise, violet). */
 const COULEURS = ['#ff2d3a', '#ff3d6e', '#ff5c8a', '#d4267a', '#b026ff']

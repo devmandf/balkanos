@@ -38,6 +38,7 @@ export default function SideNav({ section, onChange }: Props) {
                 <button
                   type="button"
                   data-spark
+                  data-sans-eclat
                   onClick={() => onChange(id)}
                   aria-current={actif ? 'page' : undefined}
                   aria-label={label}
@@ -88,6 +89,7 @@ export default function SideNav({ section, onChange }: Props) {
                 <button
                   type="button"
                   data-spark
+                  data-sans-eclat
                   onClick={() => onChange(id)}
                   aria-current={actif ? 'page' : undefined}
                   className={`flex h-full w-full flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-[color,text-shadow] duration-300 ${
