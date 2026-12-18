@@ -8,6 +8,7 @@ import { IconeCoche } from '../Icones'
 import AuthPanel from '../compte/AuthPanel'
 import ContactForm from './ContactForm'
 import PaymentStep from './PaymentStep'
+import VignetteVideo from '../VignetteVideo'
 
 export type Brouillon = {
   /** publication = carte dans la grille · publicite = visuel dans l'Espace publicitaire. */
@@ -63,6 +64,8 @@ export default function Contact() {
   const zone = useRef<HTMLDivElement>(null)
   const [envoi, setEnvoi] = useState(false)
   const [erreurEnvoi, setErreurEnvoi] = useState('')
+  // Écran affiché dans l'assistant : la miniature apparaît floutée en fond sur « Titre et description ».
+  const [ecranForm, setEcranForm] = useState(0)
 
   // Libère l'adresse locale de l'aperçu quand on quitte la section.
   const apercu = useRef<string | null>(null)
@@ -137,15 +140,32 @@ export default function Contact() {
   }
 
   return (
-    <div className="surface flex flex-col overflow-hidden rounded-xl fit:h-full">
+    <div className="surface relative isolate flex flex-col overflow-hidden rounded-xl fit:h-full">
       <h2 className="sr-only">Publier sur Balkanos</h2>
 
+      {/* La miniature, très floutée, derrière le titre et la description (rien ne bouge). */}
+      {brouillon.apercu && (
+        <div
+          aria-hidden
+          className={`pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-700 ${
+            etape === 'formulaire' && ecranForm === 2 ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          {brouillon.typeMedia === 'video' ? (
+            <VignetteVideo src={brouillon.apercu} className="absolute inset-0 h-full w-full scale-125 object-cover blur-[38px] saturate-[1.3]" />
+          ) : (
+            <img src={brouillon.apercu} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover blur-[38px] saturate-[1.3]" />
+          )}
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,10,0.62)_0%,rgba(8,8,10,0.5)_45%,rgba(8,8,10,0.78)_100%)]" />
+        </div>
+      )}
+
       {/* Cette zone défile si le contenu est plus haut que l'écran. */}
-      <div ref={zone} className="defile flex min-h-0 flex-1 flex-col p-4 xl:p-6">
+      <div ref={zone} className="defile relative flex min-h-0 flex-1 flex-col p-4 xl:p-6">
         <AnimatePresence mode="wait">
           {etape === 'formulaire' && (
             <motion.div key="formulaire" {...glisse} className="flex flex-1 flex-col">
-              <ContactForm brouillon={brouillon} onChange={setBrouillon} onValider={valider} envoi={envoi} erreurEnvoi={erreurEnvoi} />
+              <ContactForm brouillon={brouillon} onChange={setBrouillon} onValider={valider} envoi={envoi} erreurEnvoi={erreurEnvoi} onEcran={setEcranForm} />
             </motion.div>
           )}
 

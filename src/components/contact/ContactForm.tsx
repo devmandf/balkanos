@@ -22,6 +22,8 @@ type Props = {
   /** Envoi en cours (mode gratuit : le contenu est envoyé directement). */
   envoi?: boolean
   erreurEnvoi?: string
+  /** Prévient le panneau de l'écran affiché (pour la miniature floue en fond). */
+  onEcran?: (ecran: number) => void
 }
 
 /** Les 5 écrans de l'assistant : une seule question par écran. */
@@ -51,7 +53,7 @@ function Question({ children, compact = false }: { children: ReactNode; compact?
  * 1. Que publier ? · 2. Le fichier (recadré dans le cadre guide) · 3. Titre et description (pub : titre et lien)
  * 4. Nom et numéro · 5. La carte, puis « Envoyer ».
  */
-export default function ContactForm({ brouillon, onChange, onValider, envoi = false, erreurEnvoi = '' }: Props) {
+export default function ContactForm({ brouillon, onChange, onValider, envoi = false, erreurEnvoi = '', onEcran }: Props) {
   const { utilisateur } = useSession()
   const [ecran, setEcran] = useState<Ecran>(0)
   const [erreur, setErreur] = useState('')
@@ -72,7 +74,8 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
 
   useEffect(() => {
     setErreur('')
-  }, [ecran])
+    onEcran?.(ecran)
+  }, [ecran, onEcran])
 
   const aller = (e: number) => setEcran(Math.max(0, Math.min(NB_ECRANS - 1, e)) as Ecran)
 
