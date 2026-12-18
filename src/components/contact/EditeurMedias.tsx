@@ -185,7 +185,14 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
           <IconePlus taille={46} className="text-white/70" />
           <span className="fit:hidden">Toucher ici</span>
           <span className="hidden fit:inline">Cliquer ici</span>
-          <span className="font-jura text-[12px] text-gris/80">{TEXTE_POIDS}</span>
+          <span className="flex flex-col items-center gap-0.5">
+            <span className="text-[14px] font-medium text-white/85">
+              {unSeul
+                ? '1 seul visuel : une photo ou une vidéo'
+                : `Jusqu'à ${MAX_IMAGES} photos et ${MAX_VIDEOS === 1 ? '1 vidéo' : `${MAX_VIDEOS} vidéos`}`}
+            </span>
+            <span className="font-jura text-[12px] text-gris/80">{TEXTE_POIDS}</span>
+          </span>
         </button>
       </>
     )
