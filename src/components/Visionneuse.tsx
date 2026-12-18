@@ -8,6 +8,7 @@ import { IconeTelecharger } from './Icones'
 import MediaPlayer from './MediaPlayer'
 import PleinEcranMobile from './PleinEcranMobile'
 import { useTelephone } from '../lib/telephone'
+import { useRetour } from '../lib/retour'
 
 /** Télécharge le média affiché, en pleine qualité (tel qu'il est stocké sur le site). */
 function BoutonTelecharger({ m, nom, mobile = false }: { m: ElementMedia; nom: string; mobile?: boolean }) {
@@ -58,6 +59,8 @@ export default function Visionneuse({
   telechargement?: boolean
 }) {
   const telephone = useTelephone()
+  // Bouton Retour du téléphone : ferme l'image / la vidéo en grand.
+  useRetour(depart !== null, onFermer)
   useEffect(() => {
     if (depart === null || telephone) return
     const avant = document.documentElement.style.overflow
