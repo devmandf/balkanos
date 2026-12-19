@@ -12,6 +12,8 @@ type Props = {
   premier?: number
   /** Téléphone : bande au-dessus du média (les points y sont, et le parent y met le ✕) : rien ne recouvre l'image. */
   bande?: boolean
+  /** Classes du bloc « bande + média » (ex. pour qu'il remplisse la hauteur disponible). */
+  bandeClassName?: string
 }
 
 const fleche =
@@ -22,7 +24,7 @@ const fleche =
  * Faire défiler les médias d'une publication : flèches ‹ ›, glisser du doigt, flèches du clavier.
  * Les points en haut montrent où l'on est (le point rouge = le média affiché).
  */
-export default function Galerie({ nombre, rendu, clavier = () => true, className = '', premier = 0, bande = false }: Props) {
+export default function Galerie({ nombre, rendu, clavier = () => true, className = '', premier = 0, bande = false, bandeClassName = 'shrink-0' }: Props) {
   const [[i, sens], setPosition] = useState<[number, number]>([Math.min(Math.max(premier, 0), Math.max(nombre - 1, 0)), 0])
   const depart = useRef<{ x: number; y: number } | null>(null)
   const racine = useRef<HTMLDivElement>(null)
@@ -59,8 +61,8 @@ export default function Galerie({ nombre, rendu, clavier = () => true, className
   /** Avec `bande` : une bande (h-14) au-dessus du média, qui reçoit `dessus` (les points). */
   const avecBande = (dessus: ReactNode, media: ReactNode) =>
     bande ? (
-      <div className="relative shrink-0">
-        <div className="flex h-14 items-center justify-center">{dessus}</div>
+      <div className={`relative flex flex-col ${bandeClassName}`}>
+        <div className="flex h-14 shrink-0 items-center justify-center">{dessus}</div>
         {media}
       </div>
     ) : (

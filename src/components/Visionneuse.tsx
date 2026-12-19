@@ -111,7 +111,7 @@ export default function Visionneuse({
           onClick={(e) => {
             if (e.target === e.currentTarget) onFermer()
           }}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-8"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
           role="dialog"
           aria-modal="true"
           aria-label={titre}
@@ -122,12 +122,14 @@ export default function Visionneuse({
             exit={{ scale: 0.96, y: 10 }}
             transition={{ duration: 0.25, ease: [0.2, 0.7, 0.2, 1] }}
             // Fond uni (pas de dégradé) : la bande du haut et celle du titre ont exactement la même couleur.
-            className="surface flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl [background:var(--color-surface-haut)]"
+            className="surface flex h-full w-full flex-col overflow-hidden rounded-2xl [background:var(--color-surface-haut)]"
           >
             {/* Bande du haut : points (au centre) et ✕ (à droite), au-dessus du média : rien ne recouvre l'image. */}
-            <div className="relative">
+            {/* La visionneuse occupe toute la fenêtre (petite marge) ; le média prend toute la hauteur restante. */}
+            <div className="relative flex min-h-0 flex-1 flex-col">
             <Galerie
               bande
+              bandeClassName="min-h-0 flex-1"
               nombre={medias.length}
               premier={depart}
               clavier={(i) => medias[i].type !== 'video'}
@@ -137,7 +139,7 @@ export default function Visionneuse({
                   {telechargement && <BoutonTelecharger m={medias[i]} nom={`balkanos-${slug(titre)}-${i + 1}`} />}
                 </div>
               )}
-              className="aspect-video max-h-[calc(78dvh-56px)] w-full"
+              className="min-h-0 w-full flex-1"
             />
               <button
                 type="button"
