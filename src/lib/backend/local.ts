@@ -5,7 +5,7 @@
    tant que Supabase n'est pas branché. Ce n'est PAS une vraie sécurité.
    ========================================================================== */
 
-import { DUREE_AFFICHAGE_JOURS, DUREE_PUBLICITE_JOURS, LIMITES, NOM_SITE } from '../../config'
+import { DUREE_AFFICHAGE_JOURS, DUREE_PUBLICITE_JOURS, LIMITES, NOM_SITE, PAR_PAGE_COMMENTAIRES } from '../../config'
 import {
   MAX_EPINGLES,
   PREFERENCES_DEFAUT,
@@ -453,12 +453,16 @@ export function creerBackendLocal(): Backend {
       return { medias, pub }
     },
 
-    async commentaires(mediaId) {
+    async commentaires(mediaId, apres) {
       const moi = connecte()
-      return lire()
+      const tous = lire()
         .commentaires.filter((c) => c.mediaId === mediaId)
-        .sort(parDateDesc)
-        .map(({ userId, ...c }) => ({ ...c, aMoi: userId === moi?.id }))
+        .sort((a, b) => parDateDesc(a, b) || b.id.localeCompare(a.id))
+      const debut = apres ? tous.findIndex((c) => c.id === apres.id) + 1 : 0
+      return {
+        total: tous.length,
+        liste: tous.slice(debut, debut + PAR_PAGE_COMMENTAIRES).map(({ userId, ...c }) => ({ ...c, aMoi: userId === moi?.id })),
+      }
     },
 
     async commenter(mediaId, texte) {

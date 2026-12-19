@@ -102,6 +102,9 @@ export const LIMITES = {
 /** Nombre d'emplacements de la grille (4 colonnes × 3 rangées). */
 export const NOMBRE_CARTES = 12
 
+/** Commentaires chargés à la fois (la suite arrive quand on descend en bas de la liste). */
+export const PAR_PAGE_COMMENTAIRES = 50
+
 /**
  * Actualités et vidéos de démonstration (src/data/*.json).
  * true  → affichées quand le site tourne en local (npm run dev), pour voir une grille remplie.

@@ -66,8 +66,12 @@ export interface Backend {
   contenusPublies(): Promise<{ medias: Media[]; pub: PubPubliee | null }>
 
   /* ---------------------------------------------------------- Commentaires */
-  /** Du plus récent au plus ancien. */
-  commentaires(mediaId: string): Promise<Commentaire[]>
+  /**
+   * Du plus récent au plus ancien, par paquets de `PAR_PAGE_COMMENTAIRES`.
+   * `apres` : dernier commentaire déjà affiché (pour avoir les suivants, plus anciens).
+   * `total` : nombre de commentaires de ce média.
+   */
+  commentaires(mediaId: string, apres?: Commentaire): Promise<{ liste: Commentaire[]; total: number }>
   commenter(mediaId: string, texte: string): Promise<Commentaire>
   /** Auteur du commentaire ou admin. */
   supprimerCommentaire(id: string): Promise<void>

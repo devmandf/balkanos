@@ -10,7 +10,7 @@
    ========================================================================== */
 
 import type { SupabaseClient, User } from '@supabase/supabase-js'
-import { DUREE_AFFICHAGE_JOURS, DUREE_PUBLICITE_JOURS, LIMITES, NOM_SITE } from '../../config'
+import { DUREE_AFFICHAGE_JOURS, DUREE_PUBLICITE_JOURS, LIMITES, NOM_SITE, PAR_PAGE_COMMENTAIRES } from '../../config'
 import {
   PREFERENCES_DEFAUT,
   type Commentaire,
@@ -532,20 +532,25 @@ export function creerBackendSupabase(): Backend {
       return { medias, pub }
     },
 
-    async commentaires(mediaId) {
+    async commentaires(mediaId, apres) {
       const sb = await client()
       const { data: auth } = await sb.auth.getSession()
       const moi = auth.session?.user.id
-      const { data, error } = await sb
+      let requete = sb
         .from('commentaires')
-        .select('id, media_id, user_id, pseudo, texte, date')
+        .select('id, media_id, user_id, pseudo, texte, date', { count: 'exact' })
         .eq('media_id', mediaId)
+      // La suite : les commentaires plus anciens que le dernier affiché (même date : on départage par l'identifiant).
+      if (apres) requete = requete.or(`date.lt.${apres.date},and(date.eq.${apres.date},id.lt.${apres.id})`)
+      const { data, error, count } = await requete
         .order('date', { ascending: false })
-        .limit(200)
-      if (error || !data) return []
-      return (data as LigneCommentaire[]).map(
+        .order('id', { ascending: false })
+        .limit(PAR_PAGE_COMMENTAIRES)
+      if (error || !data) return { liste: [], total: 0 }
+      const liste = (data as LigneCommentaire[]).map(
         (c): Commentaire => ({ id: c.id, mediaId: c.media_id, pseudo: c.pseudo, texte: c.texte, date: c.date, aMoi: c.user_id === moi }),
       )
+      return { liste, total: count ?? liste.length }
     },
 
     async commenter(mediaId, texte) {
