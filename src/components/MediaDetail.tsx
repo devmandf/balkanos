@@ -23,6 +23,7 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
   // Couverture + autres médias : on les fait défiler.
   const galerie = (
     <Galerie
+      bande={telephone}
       nombre={elements.length}
       clavier={(i) => elements[i].type !== 'video'}
       rendu={(i) =>
@@ -118,7 +119,18 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
             {/* Téléphone : le média, le titre et toute la description défilent ensemble ;
                 les boutons des commentaires restent en bas, hors de la zone qui défile. */}
             <div className="defile min-h-0 flex-1 overflow-y-auto overscroll-contain">
-              {galerie}
+              {/* Bande du haut (points + ✕) au-dessus de l'image ; elle défile avec l'image. */}
+              <div className="relative">
+                {galerie}
+                <button
+                  type="button"
+                  onClick={onFermer}
+                  aria-label="Fermer"
+                  className="absolute right-3 top-2 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.08] text-white"
+                >
+                  <IconeFermer taille={20} />
+                </button>
+              </div>
               <div className="border-t border-trait">{texte}</div>
             </div>
             <Commentaires mediaId={media.id} />
@@ -133,17 +145,6 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
           </>
         )}
       </motion.div>
-
-      {telephone && (
-        <button
-          type="button"
-          onClick={onFermer}
-          aria-label="Fermer"
-          className="absolute right-3 top-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md"
-        >
-          <IconeFermer taille={20} />
-        </button>
-      )}
 
       <Visionneuse
         titre={media.titre}

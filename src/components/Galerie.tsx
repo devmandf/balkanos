@@ -10,6 +10,8 @@ type Props = {
   className?: string
   /** Média affiché en premier (0 = la couverture). */
   premier?: number
+  /** Téléphone : bande au-dessus du média (les points y sont, et le parent y met le ✕) : rien ne recouvre l'image. */
+  bande?: boolean
 }
 
 const fleche =
@@ -20,7 +22,7 @@ const fleche =
  * Faire défiler les médias d'une publication : flèches ‹ ›, glisser du doigt, flèches du clavier.
  * Les points en haut montrent où l'on est (le point rouge = le média affiché).
  */
-export default function Galerie({ nombre, rendu, clavier = () => true, className = '', premier = 0 }: Props) {
+export default function Galerie({ nombre, rendu, clavier = () => true, className = '', premier = 0, bande = false }: Props) {
   const [[i, sens], setPosition] = useState<[number, number]>([Math.min(Math.max(premier, 0), Math.max(nombre - 1, 0)), 0])
   const depart = useRef<{ x: number; y: number } | null>(null)
   const racine = useRef<HTMLDivElement>(null)
@@ -54,7 +56,18 @@ export default function Galerie({ nombre, rendu, clavier = () => true, className
     return () => window.removeEventListener('keydown', touche)
   }, [nombre])
 
-  if (nombre < 2) return <div className={`relative overflow-hidden fond-media ${className}`}>{rendu(0)}</div>
+  /** Avec `bande` : une bande (h-14) au-dessus du média, qui reçoit `dessus` (les points). */
+  const avecBande = (dessus: ReactNode, media: ReactNode) =>
+    bande ? (
+      <div className="relative shrink-0">
+        <div className="flex h-14 items-center justify-center">{dessus}</div>
+        {media}
+      </div>
+    ) : (
+      media
+    )
+
+  if (nombre < 2) return avecBande(null, <div className={`relative overflow-hidden fond-media ${className}`}>{rendu(0)}</div>)
 
   // Glisser du doigt (pas sur les commandes de la vidéo).
   const appui = (e: PointerEvent<HTMLDivElement>) => {
@@ -73,7 +86,27 @@ export default function Galerie({ nombre, rendu, clavier = () => true, className
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - d.y) * 1.5) aller(dx < 0 ? i + 1 : i - 1)
   }
 
-  return (
+  // Où l'on est : un point par média, le rouge = celui affiché.
+  const pastille = (
+    <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-[rgba(10,10,12,0.55)] px-2.5 py-1.5 backdrop-blur-md">
+      {Array.from({ length: nombre }, (_, n) => (
+        <button
+          key={n}
+          type="button"
+          onClick={() => aller(n)}
+          aria-label={`Média ${n + 1} sur ${nombre}`}
+          aria-current={n === i || undefined}
+          className={`h-1.5 rounded-full transition-all duration-300 ${n === i ? 'w-5 bg-rouge' : 'w-1.5 bg-white/45 hover:bg-white/80'}`}
+        />
+      ))}
+    </div>
+  )
+  const points = (
+    <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center">{pastille}</div>
+  )
+
+  return avecBande(
+    pastille,
     <div
       ref={racine}
       onPointerDown={appui}
@@ -117,21 +150,7 @@ export default function Galerie({ nombre, rendu, clavier = () => true, className
         </svg>
       </button>
 
-      {/* Où l'on est : un point par média, le rouge = celui affiché. */}
-      <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center">
-        <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-[rgba(10,10,12,0.55)] px-2.5 py-1.5 backdrop-blur-md">
-          {Array.from({ length: nombre }, (_, n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => aller(n)}
-              aria-label={`Média ${n + 1} sur ${nombre}`}
-              aria-current={n === i || undefined}
-              className={`h-1.5 rounded-full transition-all duration-300 ${n === i ? 'w-5 bg-rouge' : 'w-1.5 bg-white/45 hover:bg-white/80'}`}
-            />
-          ))}
-        </div>
-      </div>
-    </div>
+      {!bande && points}
+    </div>,
   )
 }
