@@ -91,7 +91,7 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
 
   // Titre et description.
   const texte = (
-    <div className={`shrink-0 px-5 py-4 xl:px-6 xl:py-5 ${telephone ? 'pb-5' : 'defile max-h-[45%] border-b border-trait'}`}>
+    <div className={`px-5 py-4 xl:px-6 xl:py-5 ${telephone ? 'shrink-0 pb-5' : 'defile min-h-0 flex-1'}`}>
       <h2 className="text-[clamp(16px,1.35vw,21px)] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{media.titre}</h2>
       {media.texte && <p className="mt-2 text-[13px] leading-relaxed text-texte/75 [overflow-wrap:anywhere]">{media.texte}</p>}
       <p className="mt-2.5 font-jura text-[12px] text-gris">{datePublication(media.date)}</p>
@@ -138,7 +138,7 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
         ) : (
           <>
             {galerie}
-            <div className="flex min-h-0 flex-1 flex-col border-t border-trait lg:w-[40%] lg:flex-none xl:w-[38%] lg:border-l lg:border-t-0">
+            <div className="relative flex min-h-0 flex-1 flex-col border-t border-trait lg:w-[40%] lg:flex-none xl:w-[38%] lg:border-l lg:border-t-0">
               {texte}
               <Commentaires mediaId={media.id} />
             </div>

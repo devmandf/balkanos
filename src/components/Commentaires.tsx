@@ -28,7 +28,19 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
   // Téléphone : panneau plein écran des commentaires (fermé par ✕ ou le bouton retour du téléphone).
   const telephone = useTelephone()
   const [panneau, setPanneau] = useState(false)
-  useRetour(telephone && panneau, () => setPanneau(false))
+  useRetour(panneau, () => setPanneau(false))
+  // Échap ferme d'abord le panneau (pas toute la publication).
+  useEffect(() => {
+    if (!panneau) return
+    const touche = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopImmediatePropagation()
+      e.preventDefault()
+      setPanneau(false)
+    }
+    window.addEventListener('keydown', touche, true)
+    return () => window.removeEventListener('keydown', touche, true)
+  }, [panneau])
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState('')
@@ -118,7 +130,9 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
   const listeCommentaires = (
     <ul className="defile min-h-16 flex-1 overscroll-contain space-y-2.5 px-5 pb-3 xl:px-6">
       {liste === null && <li className="text-xs text-gris">Chargement…</li>}
-      {liste?.length === 0 && <li className="text-xs leading-relaxed text-gris">Aucun commentaire pour le moment. Soyez le premier à réagir.</li>}
+      {liste?.length === 0 && (
+        <li className="text-xs leading-relaxed text-gris">Aucun commentaire pour le moment. Soyez le premier à réagir.</li>
+      )}
       {liste?.map((c) => (
         <li key={c.id} className="group/com rounded-lg border border-trait bg-white/[0.025] px-3 py-2">
           <p className="flex items-baseline gap-2 text-[11px]">
@@ -164,7 +178,10 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
               value={texte}
               onChange={(e) => setTexte(e.target.value)}
             />
-            <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-jura text-[11px] tabular-nums text-gris">
+            <span
+              aria-hidden
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-jura text-[11px] tabular-nums text-gris"
+            >
               {texte.length}/{LIMITES.commentaire}
             </span>
           </div>
@@ -182,9 +199,9 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
         <button
           type="button"
           onClick={() => {
-              setPanneau(false)
-              aller('compte')
-            }}
+            setPanneau(false)
+            aller('compte')
+          }}
           className="pilule glare h-11 w-full rounded-[10px] text-[13px] font-semibold text-texte transition-[color,text-shadow] duration-300 hover:lueur"
         >
           Se connecter pour commenter
@@ -200,69 +217,61 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
 
   const titre = `Commentaires${liste && total > 0 ? ` · ${total}` : ''}`
 
-  // Téléphone : un bouton « Commentaires · n » ouvre un panneau plein écran (on le ferme avec ✕ ou le bouton retour).
-  if (telephone)
-    return (
-      // touch-none : un glissé sur la bande du bas ne fait plus bouger la page (ni la barre d'adresse du téléphone,
-      // qui décalait la bande et la laissait vide) ; les appuis sur les boutons marchent toujours.
-      <section
-        aria-label="Commentaires"
-        className="shrink-0 touch-none border-t border-trait pb-[env(safe-area-inset-bottom)] [transform:translateZ(0)]"
-      >
-        <div className="px-5 py-3">
-          <button
-            type="button"
-            onClick={() => setPanneau(true)}
-            className="pilule glare h-11 w-full rounded-[10px] text-[13px] font-semibold text-texte transition-[color,text-shadow] duration-300 hover:lueur"
-          >
-            Commentaires · {liste === null ? '…' : total}
-          </button>
-        </div>
-        {createPortal(
-          <AnimatePresence>
-            {panneau && (
-              <motion.div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={`${id}-titre`}
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 24 }}
-                transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
-                className="surface fixed inset-0 z-[60] flex flex-col overscroll-none"
-              >
-                <div className="flex shrink-0 touch-none items-center justify-between border-b border-trait py-2 pl-5 pr-3 pt-[max(8px,env(safe-area-inset-top))]">
-                  <h3 id={`${id}-titre`} className="font-jura text-[12px] font-semibold uppercase tracking-[0.2em] text-gris">
-                    {titre}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setPanneau(false)}
-                    aria-label="Fermer les commentaires"
-                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.06] text-white"
-                  >
-                    <IconeFermer taille={20} />
-                  </button>
-                </div>
-                <div className="flex min-h-0 flex-1 flex-col pt-3">{listeCommentaires}</div>
-                <div className="touch-none pb-[env(safe-area-inset-bottom)] [transform:translateZ(0)]">{saisie('-panneau')}</div>
-              </motion.div>
-            )}
-          </AnimatePresence>,
-          document.body,
-        )}
-      </section>
-    )
+  // Partout : un bouton « Commentaires · n » ouvre le panneau des commentaires (fermé par ✕, Échap ou le bouton retour).
+  // Téléphone : panneau plein écran. Ordinateur : il recouvre la colonne de la publication.
+  const panneauOuvert = (
+    <AnimatePresence>
+      {panneau && (
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`${id}-titre`}
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 24 }}
+          transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
+          className={`flex flex-col overscroll-none ${
+            telephone ? 'surface fixed inset-0 z-[60]' : 'absolute inset-0 z-30 [background:var(--color-surface-haut)]'
+          }`}
+        >
+          <div className="flex shrink-0 touch-none items-center justify-between border-b border-trait py-2 pl-5 pr-3 pt-[max(8px,env(safe-area-inset-top))] xl:pl-6">
+            <h3 id={`${id}-titre`} className="font-jura text-[12px] font-semibold uppercase tracking-[0.2em] text-gris">
+              {titre}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setPanneau(false)}
+              aria-label="Fermer les commentaires"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.06] text-white transition-colors hover:bg-white/[0.14]"
+            >
+              <IconeFermer taille={20} />
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col pt-3">{listeCommentaires}</div>
+          <div className="touch-none pb-[env(safe-area-inset-bottom)] [transform:translateZ(0)]">{saisie('-panneau')}</div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
 
   return (
-    <section aria-labelledby={`${id}-titre`} className="flex min-h-0 flex-1 flex-col">
-      <h3 id={`${id}-titre`} className="shrink-0 px-5 pb-2 pt-4 font-jura text-[11px] font-semibold uppercase tracking-[0.2em] text-gris xl:px-6">
-        {titre}
-      </h3>
-
-      {listeCommentaires}
-
-      {saisie('')}
+    // touch-none : un glissé sur la bande du bas ne fait plus bouger la page (ni la barre d'adresse du téléphone,
+    // qui décalait la bande et la laissait vide) ; les appuis sur les boutons marchent toujours.
+    <section
+      aria-label="Commentaires"
+      // (Sur ordinateur, pas de « transform » ici : le panneau doit recouvrir toute la colonne, pas seulement cette bande.)
+      className={`shrink-0 touch-none border-t border-trait pb-[env(safe-area-inset-bottom)] ${telephone ? '[transform:translateZ(0)]' : ''}`}
+    >
+      <div className="px-5 py-3 xl:px-6">
+        <button
+          type="button"
+          onClick={() => setPanneau(true)}
+          className="pilule glare h-11 w-full rounded-[10px] text-[13px] font-semibold text-texte transition-[color,text-shadow] duration-300 hover:lueur"
+        >
+          Commentaires · {liste === null ? '…' : total}
+        </button>
+      </div>
+      {telephone ? createPortal(panneauOuvert, document.body) : panneauOuvert}
     </section>
   )
 }
