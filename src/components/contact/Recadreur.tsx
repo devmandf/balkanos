@@ -6,7 +6,8 @@ export const FORMAT_CARTE = 16 / 9
 export const FORMAT_PUB = 9 / 16
 
 export type Cadrage = { zoom: number; x: number; y: number }
-export const CADRAGE_DEPART: Cadrage = { zoom: 1, x: 0.5, y: 0.5 }
+/** Au départ, zoom 0 = « au minimum » : l'image entière est visible (calculé une fois l'image connue). */
+export const CADRAGE_DEPART: Cadrage = { zoom: 0, x: 0.5, y: 0.5 }
 const ZOOM_MAX = 4
 
 type Props = {
@@ -72,6 +73,7 @@ export async function recadrer(src: string, format: number, c: Cadrage, nom: str
   await img.decode()
   const iw = img.naturalWidth
   const ih = img.naturalHeight
+  if (!(c.zoom > 0)) c = { ...c, zoom: zoomMinimum(iw, ih, format) }
   const { sw } = zone(iw, ih, format, c)
   const largeur = Math.round(Math.min(sw, format >= 1 ? 1920 : 1080))
   const hauteur = Math.round(largeur / format)
@@ -127,7 +129,9 @@ export default function Recadreur({ src, format, cadrage, onChange, onChanger }:
   }
   const fx = (taille.l - fw) / 2
   const fy = (taille.h - fh) / 2
-  const s = img.l ? Math.max(fw / img.l, fh / img.h) * cadrage.zoom : 0
+  const zMin = zoomMinimum(img.l, img.h, format)
+  const zoomEff = cadrage.zoom > 0 ? cadrage.zoom : zMin
+  const s = img.l ? Math.max(fw / img.l, fh / img.h) * zoomEff : 0
   const dw = img.l * s
   const dh = img.h * s
   const left = fx + cadrage.x * (fw - dw)
@@ -140,7 +144,6 @@ export default function Recadreur({ src, format, cadrage, onChange, onChanger }:
     const ny = Math.abs(fh - dh) > 0.5 ? borne(cadrage.y + dy / (fh - dh), 0, 1) : 0.5
     onChange({ ...cadrage, x: nx, y: ny })
   }
-  const zMin = zoomMinimum(img.l, img.h, format)
   const zoomer = (z: number) => onChange({ ...cadrage, zoom: borne(Math.abs(z - 1) < 0.03 ? 1 : z, zMin, ZOOM_MAX) })
 
   const appui = (e: PE<HTMLDivElement>) => {
@@ -148,7 +151,7 @@ export default function Recadreur({ src, format, cadrage, onChange, onChanger }:
     doigts.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (doigts.current.size === 2) {
       const [a, b] = [...doigts.current.values()]
-      ecartDepart.current = { ecart: Math.hypot(a.x - b.x, a.y - b.y), zoom: cadrage.zoom }
+      ecartDepart.current = { ecart: Math.hypot(a.x - b.x, a.y - b.y), zoom: zoomEff }
     }
   }
   const glisse = (e: PE<HTMLDivElement>) => {
@@ -169,8 +172,8 @@ export default function Recadreur({ src, format, cadrage, onChange, onChanger }:
   // Molette : zoom (écouteur « non passif » pour que la page ne défile pas en même temps).
   const dernierZoom = useRef(zoomer)
   dernierZoom.current = zoomer
-  const zoomActuel = useRef(cadrage.zoom)
-  zoomActuel.current = cadrage.zoom
+  const zoomActuel = useRef(zoomEff)
+  zoomActuel.current = zoomEff
   useEffect(() => {
     const el = scene.current
     if (!el) return
@@ -219,7 +222,7 @@ export default function Recadreur({ src, format, cadrage, onChange, onChanger }:
       </div>
 
       <div className="flex items-center gap-2 px-1">
-        <button type="button" aria-label="Dézoomer" onClick={() => zoomer(cadrage.zoom / 1.25)} disabled={cadrage.zoom <= zMin + 0.001} className={bouton}>
+        <button type="button" aria-label="Dézoomer" onClick={() => zoomer(zoomEff / 1.25)} disabled={zoomEff <= zMin + 0.001} className={bouton}>
           −
         </button>
         <input
@@ -228,11 +231,11 @@ export default function Recadreur({ src, format, cadrage, onChange, onChanger }:
           min={Math.round(zMin * 100) / 100}
           max={ZOOM_MAX}
           step={0.01}
-          value={cadrage.zoom}
+          value={zoomEff}
           onChange={(e) => zoomer(Number(e.target.value))}
           className="curseur-rouge min-w-0 flex-1"
         />
-        <button type="button" aria-label="Zoomer" onClick={() => zoomer(cadrage.zoom * 1.25)} disabled={cadrage.zoom >= ZOOM_MAX} className={bouton}>
+        <button type="button" aria-label="Zoomer" onClick={() => zoomer(zoomEff * 1.25)} disabled={zoomEff >= ZOOM_MAX} className={bouton}>
           +
         </button>
       </div>
