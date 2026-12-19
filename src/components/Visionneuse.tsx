@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { enregistrerFichier, slug } from '../lib/outils'
 import type { ElementMedia } from '../types'
 import Galerie from './Galerie'
-import { IconeTelecharger } from './Icones'
+import { IconeFermer, IconeTelecharger } from './Icones'
 import MediaPlayer from './MediaPlayer'
 import PleinEcranMobile from './PleinEcranMobile'
 import { useTelephone } from '../lib/telephone'
@@ -123,24 +123,31 @@ export default function Visionneuse({
             transition={{ duration: 0.25, ease: [0.2, 0.7, 0.2, 1] }}
             className="surface flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl"
           >
+            {/* Bande du haut : points (au centre) et ✕ (à droite), au-dessus du média : rien ne recouvre l'image. */}
+            <div className="relative">
             <Galerie
+              bande
               nombre={medias.length}
               premier={depart}
               clavier={(i) => medias[i].type !== 'video'}
               rendu={(i) => (
                 <div key={i} className="relative h-full w-full">
-                  <MediaPlayer type={medias[i].type} src={medias[i].url} titre={titre} onFermer={onFermer} className="h-full w-full" />
+                  <MediaPlayer type={medias[i].type} src={medias[i].url} titre={titre} onFermer={onFermer} boutonFermer={false} className="h-full w-full" />
                   {telechargement && <BoutonTelecharger m={medias[i]} nom={`balkanos-${slug(titre)}-${i + 1}`} />}
                 </div>
               )}
-              className="aspect-video max-h-[78dvh] w-full"
+              className="aspect-video max-h-[calc(78dvh-56px)] w-full"
             />
-            <p className="truncate border-t border-trait px-4 py-2.5 text-[13px] font-semibold text-white">
-              {titre}
-              <span className="ml-2 font-jura text-[11px] font-normal text-gris">
-                {medias.length} média{medias.length > 1 ? 's' : ''}
-              </span>
-            </p>
+              <button
+                type="button"
+                onClick={onFermer}
+                aria-label="Fermer"
+                className="absolute right-2.5 top-2 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white transition-colors hover:bg-white/[0.14]"
+              >
+                <IconeFermer taille={20} />
+              </button>
+            </div>
+            <p className="truncate border-t border-trait px-4 py-2.5 text-[13px] font-semibold text-white">{titre}</p>
           </motion.div>
         </motion.div>
       )}

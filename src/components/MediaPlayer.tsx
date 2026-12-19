@@ -25,6 +25,8 @@ type Props = {
   sonCoupe?: boolean
   /** Affiche le bouton ✕ et active la touche Échap. */
   onFermer?: () => void
+  /** Faux : pas de ✕ sur le média (le parent le met ailleurs, ex. la bande du haut de la visionneuse). */
+  boutonFermer?: boolean
   /** Image : un clic l'ouvre en grand (visionneuse). */
   onAgrandir?: () => void
   className?: string
@@ -46,6 +48,7 @@ export default function MediaPlayer({
   lectureAuto = true,
   sonCoupe = false,
   onFermer,
+  boutonFermer = true,
   onAgrandir,
   className = '',
 }: Props) {
@@ -479,7 +482,7 @@ export default function MediaPlayer({
       )}
 
       {/* Fermer (✕) : retour à la grille. */}
-      {onFermer && (
+      {onFermer && boutonFermer && (
         <button
           type="button"
           onClick={onFermer}
