@@ -92,7 +92,7 @@ export const LIMITES = {
   /** Longueur maximale du titre. */
   titre: 80,
   /** Longueur maximale de la description. */
-  description: 300,
+  description: 600,
   /** Longueur maximale d'un commentaire. */
   commentaire: 100,
 }

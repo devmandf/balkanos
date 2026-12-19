@@ -1,5 +1,5 @@
-import { useRef, useState, type DragEvent } from 'react'
-import { FORMATS_ACCEPTES, TEXTE_POIDS, verifierFichier } from '../../lib/fichiers'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { FORMATS_ACCEPTES, TEXTE_POIDS, allegerImage, imageTropLourde, poids, verifierFichier } from '../../lib/fichiers'
 import { identifiant } from '../../lib/backend/types'
 import { MAX_IMAGES, MAX_VIDEOS, type ElementMedia, type MediaEdite } from '../../types'
 import { asset } from '../../lib/outils'
@@ -54,6 +54,13 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
   // Vignette qu'on est en train de faire glisser pour changer l'ordre.
   const glisse = useRef<string | null>(null)
   const [cible, setCible] = useState<string | null>(null)
+  // Petit message (gris) : photos trop lourdes allégées automatiquement.
+  const [info, setInfo] = useState('')
+  useEffect(() => {
+    if (!info || info.endsWith('…')) return
+    const t = window.setTimeout(() => setInfo(''), 8000)
+    return () => clearTimeout(t)
+  }, [info])
 
   const actif = elements.find((e) => e.id === actifId) ?? elements[0] ?? null
   const nbImages = elements.filter((e) => e.type === 'image').length
@@ -68,7 +75,18 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
     let videos = unSeul ? 0 : nbVideos
     let refus = ''
     let dernier: string | null = null
-    for (const fichier of unSeul ? fichiers.slice(0, 1) : fichiers) {
+    const alleges: string[] = []
+    for (const original of unSeul ? fichiers.slice(0, 1) : fichiers) {
+      let fichier = original
+      // Photo trop lourde : on l'allège ici, au lieu de la refuser.
+      if (imageTropLourde(fichier)) {
+        setInfo('Allègement de la photo…')
+        const leger = await allegerImage(fichier)
+        if (leger) {
+          alleges.push(`${poids(original.size)} → ${poids(leger.size)}`)
+          fichier = leger
+        }
+      }
       const url = URL.createObjectURL(fichier)
       const { type, erreur } = await verifierFichier(fichier, url)
       if (erreur || !type) {
@@ -97,6 +115,13 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
     onChange(liste)
     if (dernier) setActifId(dernier)
     onErreur(refus)
+    setInfo(
+      alleges.length === 0
+        ? ''
+        : alleges.length === 1
+          ? `Photo allégée automatiquement : ${alleges[0]}`
+          : `${alleges.length} photos allégées automatiquement (${alleges.join(', ')})`,
+    )
   }
 
   const retirer = (id: string) => {
@@ -362,6 +387,11 @@ export default function EditeurMedias({ elements, onChange, format, unSeul = fal
             )}
           </div>
         </>
+      )}
+      {info && (
+        <p role="status" className="mt-1.5 px-0.5 font-jura text-[12px] text-gris">
+          {info}
+        </p>
       )}
     </div>
   )

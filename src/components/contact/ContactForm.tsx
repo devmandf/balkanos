@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEtatGarde } from '../../lib/memoire'
 import { LIMITES, PAIEMENT_ACTIF } from '../../config'
 import { lienPropre } from '../../lib/outils'
 import { useSession } from '../../lib/session'
@@ -55,13 +56,14 @@ function Question({ children, compact = false }: { children: ReactNode; compact?
  */
 export default function ContactForm({ brouillon, onChange, onValider, envoi = false, erreurEnvoi = '', onEcran }: Props) {
   const { utilisateur } = useSession()
-  const [ecran, setEcran] = useState<Ecran>(0)
+  // Gardés en mémoire : on peut aller ailleurs sur le site et revenir sans rien perdre.
+  const [ecran, setEcran] = useEtatGarde<Ecran>('publier-ecran', 0)
   const [erreur, setErreur] = useState('')
   const [conditionsOuvertes, setConditionsOuvertes] = useState(false)
   const [connexionOuverte, setConnexionOuverte] = useState(false)
   // Téléphone : pays choisi (indicatif automatique) et chiffres tapés, déjà mis en forme.
-  const [pays, setPays] = useState<CountryCode>(PAYS_DEPART)
-  const [saisieTel, setSaisieTel] = useState('')
+  const [pays, setPays] = useEtatGarde<CountryCode>('publier-pays', PAYS_DEPART)
+  const [saisieTel, setSaisieTel] = useEtatGarde('publier-tel', '')
   const tropLong = erreurNumero(pays, saisieTel) === TROP_LONG
   // Contenu vérifié, gardé le temps que la personne se connecte.
   const verifie = useRef<Brouillon>(brouillon)
@@ -82,7 +84,7 @@ export default function ContactForm({ brouillon, onChange, onValider, envoi = fa
   /* ------------------------------------------------------------- fichier */
 
   // Médias choisis (photos d'origine + leur cadrage). Recadrés en passant à l'écran suivant.
-  const [elements, setElements] = useState<ElementEditeur[]>([])
+  const [elements, setElements] = useEtatGarde<ElementEditeur[]>('publier-medias', [])
   const [recadrage, setRecadrage] = useState(false)
 
   /** Applique les recadrages et range les médias dans le brouillon (le 1er = couverture). */

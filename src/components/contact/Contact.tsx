@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
+import { oublier, useEtatGarde } from '../../lib/memoire'
 import { PAIEMENT_ACTIF } from '../../config'
 import { backend } from '../../lib/backend'
 import { useNavigation, useSession } from '../../lib/session'
@@ -58,24 +59,18 @@ const glisse = {
 export default function Contact() {
   const { utilisateur, pret } = useSession()
   const { aller } = useNavigation()
-  const [etape, setEtape] = useState<Etape>('formulaire')
-  const [brouillon, setBrouillon] = useState<Brouillon>(VIDE)
-  const [resultat, setResultat] = useState<{ mode: 'supabase' | 'demo'; reference: string } | null>(null)
+  // Gardés en mémoire tant que la page est ouverte : quitter « Publier » puis revenir ne vide plus le formulaire.
+  const [etape, setEtape] = useEtatGarde<Etape>('publier-etape', 'formulaire')
+  const [brouillon, setBrouillon] = useEtatGarde<Brouillon>('publier-brouillon', VIDE)
+  const [resultat, setResultat] = useEtatGarde<{ mode: 'supabase' | 'demo'; reference: string } | null>('publier-resultat', null)
   const zone = useRef<HTMLDivElement>(null)
   const [envoi, setEnvoi] = useState(false)
   const [erreurEnvoi, setErreurEnvoi] = useState('')
   // Écran affiché dans l'assistant : la miniature apparaît floutée en fond sur « Titre et description ».
-  const [ecranForm, setEcranForm] = useState(0)
+  const [ecranForm, setEcranForm] = useEtatGarde('publier-ecran-fond', 0)
 
-  // Libère l'adresse locale de l'aperçu quand on quitte la section.
-  const apercu = useRef<string | null>(null)
-  apercu.current = brouillon.apercu
-  useEffect(
-    () => () => {
-      if (apercu.current) URL.revokeObjectURL(apercu.current)
-    },
-    [],
-  )
+  // (L'aperçu n'est plus libéré en quittant la section : le brouillon est gardé pour le retour.
+  //  Il l'est en recommençant une nouvelle demande.)
 
   // L'e-mail du compte est proposé par défaut.
   useEffect(() => {
@@ -120,6 +115,8 @@ export default function Contact() {
 
   const recommencer = () => {
     if (brouillon.apercu) URL.revokeObjectURL(brouillon.apercu)
+    // Nouvelle demande : on oublie aussi les photos et l'écran du formulaire précédent.
+    oublier('publier-')
     setBrouillon({ ...VIDE, email: brouillon.email })
     setResultat(null)
     changerEtape('formulaire')

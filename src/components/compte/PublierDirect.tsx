@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
+import { useEtatGarde } from '../../lib/memoire'
 import { LIMITES } from '../../config'
 import { backend } from '../../lib/backend'
 import { TEXTE_FORMATS } from '../../lib/fichiers'
@@ -16,9 +17,10 @@ const VIDE = { titre: '', description: '', lien: '' }
 export default function PublierDirect() {
   const id = useId()
   const { rafraichir } = useNavigation()
-  const [formule, setFormule] = useState<Formule>('publication')
-  const [champs, setChamps] = useState(VIDE)
-  const [elements, setElements] = useState<ElementEditeur[]>([])
+  // Gardés en mémoire : on peut aller sur un autre onglet et revenir sans rien perdre.
+  const [formule, setFormule] = useEtatGarde<Formule>('admin-publier-formule', 'publication')
+  const [champs, setChamps] = useEtatGarde('admin-publier-champs', VIDE)
+  const [elements, setElements] = useEtatGarde<ElementEditeur[]>('admin-publier-medias', [])
   const [message, setMessage] = useState<{ texte: string; erreur: boolean } | null>(null)
   const [envoi, setEnvoi] = useState(false)
   const pub = formule === 'publicite'
