@@ -105,7 +105,7 @@ export default function MediaDetail({ media, onFermer }: { media: Media; onFerme
       role="dialog"
       aria-modal="true"
       aria-label={media.titre}
-      className="surface fixed inset-0 z-50 overflow-hidden fit:absolute fit:z-20"
+      className="surface fixed inset-0 z-50 overflow-hidden overscroll-none fit:absolute fit:z-20"
     >
       <motion.div
         initial={{ opacity: 0 }}

@@ -203,7 +203,12 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
   // Téléphone : un bouton « Commentaires · n » ouvre un panneau plein écran (on le ferme avec ✕ ou le bouton retour).
   if (telephone)
     return (
-      <section aria-label="Commentaires" className="shrink-0 border-t border-trait pb-[env(safe-area-inset-bottom)]">
+      // touch-none : un glissé sur la bande du bas ne fait plus bouger la page (ni la barre d'adresse du téléphone,
+      // qui décalait la bande et la laissait vide) ; les appuis sur les boutons marchent toujours.
+      <section
+        aria-label="Commentaires"
+        className="shrink-0 touch-none border-t border-trait pb-[env(safe-area-inset-bottom)] [transform:translateZ(0)]"
+      >
         <div className="px-5 pt-3">
           <button
             type="button"
@@ -225,9 +230,9 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 24 }}
                 transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
-                className="surface fixed inset-0 z-[60] flex flex-col"
+                className="surface fixed inset-0 z-[60] flex flex-col overscroll-none"
               >
-                <div className="flex shrink-0 items-center justify-between border-b border-trait py-2 pl-5 pr-3 pt-[max(8px,env(safe-area-inset-top))]">
+                <div className="flex shrink-0 touch-none items-center justify-between border-b border-trait py-2 pl-5 pr-3 pt-[max(8px,env(safe-area-inset-top))]">
                   <h3 id={`${id}-titre`} className="font-jura text-[12px] font-semibold uppercase tracking-[0.2em] text-gris">
                     {titre}
                   </h3>
@@ -241,7 +246,7 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
                   </button>
                 </div>
                 <div className="flex min-h-0 flex-1 flex-col pt-3">{listeCommentaires}</div>
-                <div className="pb-[env(safe-area-inset-bottom)]">{saisie('-panneau')}</div>
+                <div className="touch-none pb-[env(safe-area-inset-bottom)] [transform:translateZ(0)]">{saisie('-panneau')}</div>
               </motion.div>
             )}
           </AnimatePresence>,
