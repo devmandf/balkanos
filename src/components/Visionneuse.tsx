@@ -121,7 +121,8 @@ export default function Visionneuse({
             animate={{ scale: 1, y: 0 }}
             exit={{ scale: 0.96, y: 10 }}
             transition={{ duration: 0.25, ease: [0.2, 0.7, 0.2, 1] }}
-            className="surface flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl"
+            // Fond uni (pas de dégradé) : la bande du haut et celle du titre ont exactement la même couleur.
+            className="surface flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl [background:var(--color-surface-haut)]"
           >
             {/* Bande du haut : points (au centre) et ✕ (à droite), au-dessus du média : rien ne recouvre l'image. */}
             <div className="relative">
