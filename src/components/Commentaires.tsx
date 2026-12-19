@@ -116,7 +116,7 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
 
   /** La liste (ordinateur : dans la colonne ; téléphone : dans le panneau). */
   const listeCommentaires = (
-    <ul className="defile min-h-16 flex-1 space-y-2.5 px-5 pb-3 xl:px-6">
+    <ul className="defile min-h-16 flex-1 overscroll-contain space-y-2.5 px-5 pb-3 xl:px-6">
       {liste === null && <li className="text-xs text-gris">Chargement…</li>}
       {liste?.length === 0 && <li className="text-xs leading-relaxed text-gris">Aucun commentaire pour le moment. Soyez le premier à réagir.</li>}
       {liste?.map((c) => (
@@ -203,7 +203,7 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
   // Téléphone : un bouton « Commentaires · n » ouvre un panneau plein écran (on le ferme avec ✕ ou le bouton retour).
   if (telephone)
     return (
-      <section aria-label="Commentaires" className="sticky bottom-0 mt-auto shrink-0 border-t border-trait bg-[var(--color-surface-bas)]">
+      <section aria-label="Commentaires" className="shrink-0 border-t border-trait pb-[env(safe-area-inset-bottom)]">
         <div className="px-5 pt-3">
           <button
             type="button"

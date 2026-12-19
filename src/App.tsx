@@ -149,10 +149,19 @@ function Site() {
   }, [aOuvrir, section])
 
   // Pas de défilement de la page derrière une carte agrandie (mobile).
+  // (Page ET corps verrouillés, sans « rebond » : sinon le navigateur du téléphone cache sa barre d'adresse
+  //  en faisant glisser la page derrière, et le bas de la publication se décale.)
   useEffect(() => {
-    document.documentElement.style.overflow = ouvert ? 'hidden' : ''
+    const cibles = [document.documentElement, document.body]
+    for (const el of cibles) {
+      el.style.overflow = ouvert ? 'hidden' : ''
+      el.style.overscrollBehavior = ouvert ? 'none' : ''
+    }
     return () => {
-      document.documentElement.style.overflow = ''
+      for (const el of cibles) {
+        el.style.overflow = ''
+        el.style.overscrollBehavior = ''
+      }
     }
   }, [ouvert])
 
