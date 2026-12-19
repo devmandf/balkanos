@@ -1,11 +1,15 @@
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import MaintenirPourConfirmer from './MaintenirPourConfirmer'
 import { LIMITES } from '../config'
 import { backend } from '../lib/backend'
 import { ilYA } from '../lib/outils'
 import { useNavigation, useSession } from '../lib/session'
 import type { Commentaire } from '../types'
-import { IconeCorbeille, IconeEnvoyer } from './Icones'
+import { useRetour } from '../lib/retour'
+import { useTelephone } from '../lib/telephone'
+import { IconeCorbeille, IconeEnvoyer, IconeFermer } from './Icones'
 
 /**
  * Commentaires d'une image ou d'une vidéo : messages très courts, le plus récent en haut.
@@ -21,6 +25,10 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
   const [reste, setReste] = useState(false)
   const [suite, setSuite] = useState(false)
   const bas = useRef<HTMLLIElement>(null)
+  // Téléphone : panneau plein écran des commentaires (fermé par ✕ ou le bouton retour du téléphone).
+  const telephone = useTelephone()
+  const [panneau, setPanneau] = useState(false)
+  useRetour(telephone && panneau, () => setPanneau(false))
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState('')
@@ -73,7 +81,8 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
     )
     obs.observe(el)
     return () => obs.disconnect()
-  }, [liste, reste, suite, mediaId])
+    // `panneau` : sur téléphone, la liste n'existe qu'une fois le panneau ouvert.
+  }, [liste, reste, suite, mediaId, panneau])
 
   const envoyer = async (e: FormEvent) => {
     e.preventDefault()
@@ -105,86 +114,151 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
 
   const peutSupprimer = (c: Commentaire) => c.aMoi || utilisateur?.role === 'admin'
 
+  /** La liste (ordinateur : dans la colonne ; téléphone : dans le panneau). */
+  const listeCommentaires = (
+    <ul className="defile min-h-16 flex-1 space-y-2.5 px-5 pb-3 xl:px-6">
+      {liste === null && <li className="text-xs text-gris">Chargement…</li>}
+      {liste?.length === 0 && <li className="text-xs leading-relaxed text-gris">Aucun commentaire pour le moment. Soyez le premier à réagir.</li>}
+      {liste?.map((c) => (
+        <li key={c.id} className="group/com rounded-lg border border-trait bg-white/[0.025] px-3 py-2">
+          <p className="flex items-baseline gap-2 text-[11px]">
+            <span className="truncate font-semibold text-white">{c.pseudo}</span>
+            <span className="shrink-0 font-jura text-gris">{ilYA(c.date)}</span>
+            {peutSupprimer(c) && (
+              <MaintenirPourConfirmer
+                onConfirme={() => void supprimer(c)}
+                etiquette={`Supprimer le commentaire de ${c.pseudo}`}
+                className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center self-center rounded-full text-gris opacity-60 transition-[color,opacity] hover:text-white hover:opacity-100 active:opacity-100"
+              >
+                <IconeCorbeille taille={13} />
+              </MaintenirPourConfirmer>
+            )}
+          </p>
+          <p className="mt-0.5 text-[13px] leading-snug text-texte/90 [overflow-wrap:anywhere]">{c.texte}</p>
+        </li>
+      ))}
+      {/* Repère du bas de la liste : quand il apparaît, la suite se charge. */}
+      {reste && (
+        <li ref={bas} className="py-2 text-center text-xs text-gris">
+          {suite ? 'Chargement…' : '\u00a0'}
+        </li>
+      )}
+    </ul>
+  )
+
+  /** Champ pour écrire (ou « Se connecter pour commenter »). `ou` distingue la page du panneau. */
+  const saisie = (ou: string) => (
+    <div className="shrink-0 border-t border-trait px-5 py-3 xl:px-6">
+      {utilisateur ? (
+        <form onSubmit={envoyer} className="flex items-center gap-2">
+          <label htmlFor={`${id}-champ${ou}`} className="sr-only">
+            Votre commentaire ({LIMITES.commentaire} caractères maximum)
+          </label>
+          <div className="relative min-w-0 flex-1">
+            <input
+              id={`${id}-champ${ou}`}
+              className="champ pr-14"
+              placeholder="Votre commentaire…"
+              maxLength={LIMITES.commentaire}
+              autoComplete="off"
+              value={texte}
+              onChange={(e) => setTexte(e.target.value)}
+            />
+            <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-jura text-[11px] tabular-nums text-gris">
+              {texte.length}/{LIMITES.commentaire}
+            </span>
+          </div>
+          <button
+            type="submit"
+            data-spark
+            disabled={envoi || !texte.trim()}
+            aria-label="Envoyer le commentaire"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-white text-black transition-opacity disabled:opacity-40"
+          >
+            <IconeEnvoyer taille={18} />
+          </button>
+        </form>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+              setPanneau(false)
+              aller('compte')
+            }}
+          className="pilule glare h-11 w-full rounded-[10px] text-[13px] font-semibold text-texte transition-[color,text-shadow] duration-300 hover:lueur"
+        >
+          Se connecter pour commenter
+        </button>
+      )}
+      {erreur && (
+        <p role="alert" className="mt-1.5 text-[11px] font-medium text-[#ff6b72]">
+          {erreur}
+        </p>
+      )}
+    </div>
+  )
+
+  const titre = `Commentaires${liste && total > 0 ? ` · ${total}` : ''}`
+
+  // Téléphone : un bouton « Commentaires · n » ouvre un panneau plein écran (on le ferme avec ✕ ou le bouton retour).
+  if (telephone)
+    return (
+      <section aria-label="Commentaires" className="sticky bottom-0 mt-auto shrink-0 border-t border-trait bg-[var(--color-surface-bas)]">
+        <div className="px-5 pt-3">
+          <button
+            type="button"
+            onClick={() => setPanneau(true)}
+            className="pilule glare h-11 w-full rounded-[10px] text-[13px] font-semibold text-texte transition-[color,text-shadow] duration-300 hover:lueur"
+          >
+            Commentaires · {liste === null ? '…' : total}
+          </button>
+        </div>
+        {saisie('-page')}
+        {createPortal(
+          <AnimatePresence>
+            {panneau && (
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={`${id}-titre`}
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 24 }}
+                transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
+                className="surface fixed inset-0 z-[60] flex flex-col"
+              >
+                <div className="flex shrink-0 items-center justify-between border-b border-trait py-2 pl-5 pr-3 pt-[max(8px,env(safe-area-inset-top))]">
+                  <h3 id={`${id}-titre`} className="font-jura text-[12px] font-semibold uppercase tracking-[0.2em] text-gris">
+                    {titre}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setPanneau(false)}
+                    aria-label="Fermer les commentaires"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.06] text-white"
+                  >
+                    <IconeFermer taille={20} />
+                  </button>
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col pt-3">{listeCommentaires}</div>
+                <div className="pb-[env(safe-area-inset-bottom)]">{saisie('-panneau')}</div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
+        )}
+      </section>
+    )
+
   return (
     <section aria-labelledby={`${id}-titre`} className="flex min-h-0 flex-1 flex-col">
       <h3 id={`${id}-titre`} className="shrink-0 px-5 pb-2 pt-4 font-jura text-[11px] font-semibold uppercase tracking-[0.2em] text-gris xl:px-6">
-        Commentaires{liste && total > 0 ? ` · ${total}` : ''}
+        {titre}
       </h3>
 
-      <ul className="defile min-h-16 flex-1 space-y-2.5 px-5 pb-3 xl:px-6">
-        {liste === null && <li className="text-xs text-gris">Chargement…</li>}
-        {liste?.length === 0 && <li className="text-xs leading-relaxed text-gris">Aucun commentaire pour le moment. Soyez le premier à réagir.</li>}
-        {liste?.map((c) => (
-          <li key={c.id} className="group/com rounded-lg border border-trait bg-white/[0.025] px-3 py-2">
-            <p className="flex items-baseline gap-2 text-[11px]">
-              <span className="truncate font-semibold text-white">{c.pseudo}</span>
-              <span className="shrink-0 font-jura text-gris">{ilYA(c.date)}</span>
-              {peutSupprimer(c) && (
-                <MaintenirPourConfirmer
-                  onConfirme={() => void supprimer(c)}
-                  etiquette={`Supprimer le commentaire de ${c.pseudo}`}
-                  className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center self-center rounded-full text-gris opacity-60 transition-[color,opacity] hover:text-white hover:opacity-100 active:opacity-100"
-                >
-                  <IconeCorbeille taille={13} />
-                </MaintenirPourConfirmer>
-              )}
-            </p>
-            <p className="mt-0.5 text-[13px] leading-snug text-texte/90 [overflow-wrap:anywhere]">{c.texte}</p>
-          </li>
-        ))}
-        {/* Repère du bas de la liste : quand il apparaît, la suite se charge. */}
-        {reste && (
-          <li ref={bas} className="py-2 text-center text-xs text-gris">
-            {suite ? 'Chargement…' : '\u00a0'}
-          </li>
-        )}
-      </ul>
+      {listeCommentaires}
 
-      <div className="shrink-0 border-t border-trait px-5 py-3 xl:px-6">
-        {utilisateur ? (
-          <form onSubmit={envoyer} className="flex items-center gap-2">
-            <label htmlFor={`${id}-champ`} className="sr-only">
-              Votre commentaire ({LIMITES.commentaire} caractères maximum)
-            </label>
-            <div className="relative min-w-0 flex-1">
-              <input
-                id={`${id}-champ`}
-                className="champ pr-14"
-                placeholder="Votre commentaire…"
-                maxLength={LIMITES.commentaire}
-                autoComplete="off"
-                value={texte}
-                onChange={(e) => setTexte(e.target.value)}
-              />
-              <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-jura text-[11px] tabular-nums text-gris">
-                {texte.length}/{LIMITES.commentaire}
-              </span>
-            </div>
-            <button
-              type="submit"
-              data-spark
-              disabled={envoi || !texte.trim()}
-              aria-label="Envoyer le commentaire"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-white text-black transition-opacity disabled:opacity-40"
-            >
-              <IconeEnvoyer taille={18} />
-            </button>
-          </form>
-        ) : (
-          <button
-            type="button"
-            onClick={() => aller('compte')}
-            className="pilule glare h-11 w-full rounded-[10px] text-[13px] font-semibold text-texte transition-[color,text-shadow] duration-300 hover:lueur"
-          >
-            Se connecter pour commenter
-          </button>
-        )}
-        {erreur && (
-          <p role="alert" className="mt-1.5 text-[11px] font-medium text-[#ff6b72]">
-            {erreur}
-          </p>
-        )}
-      </div>
+      {saisie('')}
     </section>
   )
 }

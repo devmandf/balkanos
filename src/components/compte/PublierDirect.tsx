@@ -120,6 +120,7 @@ export default function PublierDirect() {
         <button
           type="submit"
           data-spark
+          data-sans-eclat
           disabled={envoi}
           className="glare h-12 rounded-xl bg-white text-sm font-semibold text-black shadow-[0_0_28px_-6px_rgba(255,255,255,0.55)] transition-[filter,opacity] duration-200 hover:brightness-110 disabled:opacity-60"
         >
