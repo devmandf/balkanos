@@ -17,7 +17,8 @@ export default function Header() {
       transition={{ duration: 0.5, ease: [0.2, 0.7, 0.2, 1] }}
       className="relative z-20 mx-[max(12px,2.5vw)] mt-[max(10px,2.2dvh)] shrink-0"
     >
-      <div className="surface relative flex h-14 items-center justify-center rounded-xl md:h-[8dvh] md:min-h-[52px]">
+      {/* data-sans-eclat : pas d'éclat sur la barre du haut (le bouton du compte, lui, peut en avoir). */}
+      <div data-sans-eclat className="surface relative flex h-14 items-center justify-center rounded-xl md:h-[8dvh] md:min-h-[52px]">
         {/* Étiquette « MODE TEST » : seulement si les paiements sont réactivés pendant une phase de test. */}
         {PAIEMENT_ACTIF && MODE_TEST && (
           <span className="absolute -top-2 left-3 rounded-full border border-white/15 bg-surface-bas px-2.5 py-0.5 font-jura text-[10px] font-semibold tracking-[0.22em] text-gris sm:top-1/2 sm:-translate-y-1/2 sm:py-1">
