@@ -209,7 +209,7 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
         aria-label="Commentaires"
         className="shrink-0 touch-none border-t border-trait pb-[env(safe-area-inset-bottom)] [transform:translateZ(0)]"
       >
-        <div className="px-5 pt-3">
+        <div className="px-5 py-3">
           <button
             type="button"
             onClick={() => setPanneau(true)}
@@ -218,7 +218,6 @@ export default function Commentaires({ mediaId }: { mediaId: string }) {
             Commentaires · {liste === null ? '…' : total}
           </button>
         </div>
-        {saisie('-page')}
         {createPortal(
           <AnimatePresence>
             {panneau && (
